@@ -147,6 +147,7 @@ class CameraPipelineManager(
         applyExposureOptions(Camera2Interop.Extender(builder), iso, exposureTimeNs)
     }
 
+    @OptIn(ExperimentalCamera2Interop::class)
     private fun applyExposureOptions(
         extender: Camera2Interop.Extender<*>,
         iso: Int?,

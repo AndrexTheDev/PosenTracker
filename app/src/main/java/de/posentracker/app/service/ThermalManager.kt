@@ -80,7 +80,7 @@ class ThermalManager(context: Context) {
 
     /** ADPF headroom in [0, ~1+]; NaN when unavailable. Polled <= 1x/10 s. */
     fun headroom(): Float {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return Float.NaN
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return Float.NaN // getThermalHeadroom: API 30+
         val now = SystemClock.elapsedRealtime()
         if (now - lastHeadroomCheckMs < 10_000) return lastHeadroom
         lastHeadroomCheckMs = now
