@@ -103,13 +103,16 @@ jobs:
           ./gradlew --no-daemon lintDebug lintRelease assembleDebug --stacktrace 2>&1 | tee ci-stage2.log
 
       - name: Configure release signing (only if keystore secret present)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
         env:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KS_KEYPASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          if [ -z "$KS_B64" ]; then
+            echo "No ANDROID_KEYSTORE_BASE64 secret configured - release build stays unsigned."
+            exit 0
+          fi
           mkdir -p "$RUNNER_TEMP/signing"
           printf '%s' "$KS_B64" | base64 --decode > "$RUNNER_TEMP/signing/upload.keystore"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/signing/upload.keystore" >> "$GITHUB_ENV"
