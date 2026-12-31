@@ -78,7 +78,8 @@ class WeatherRepositoryTest {
         assertEquals(1, server.requestCount) // second call served from Room cache
 
         // Cache stores the raw provider body for consistent re-parsing.
-        val cached = dao.get("weatherapi_52.520_13.405")!!
+        val expectedKey = "weatherapi_${"%.3f".format(52.52)}_${"%.3f".format(13.405)}"
+        val cached = dao.get(expectedKey)!!
         assertEquals(sampleJson, cached.payloadJson)
     }
 
@@ -101,7 +102,8 @@ class WeatherRepositoryTest {
 
         assertTrue(result.isFailure)
         assertEquals(1, server.requestCount) // non-429 errors are not retried
-        assertEquals(null, dao.get("weatherapi_52.520_13.405"))
+        val key = "weatherapi_${"%.3f".format(52.52)}_${"%.3f".format(13.405)}"
+        assertEquals(null, dao.get(key))
     }
 
     @Test
