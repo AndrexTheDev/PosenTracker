@@ -56,6 +56,15 @@ Für einen späteren Ausbau ist ein zusätzlicher Header wie
 Bindung vorgesehen. Der Client-Code (`fetchOnce`) ist der einzige Ort, der
 angepasst werden muss; der Endpunkt-Vertrag oben bleibt kompatibel.
 
+## Referenzimplementierung
+
+Im Repo liegt eine lauffähige Referenz: [`server/weather-proxy/`](../server/weather-proxy/README.md)
+(Python-Standardbibliothek, keine Dependencies) — inklusive 30-Min.-Cache,
+IP-Rate-Limit, 429-Durchreichung mit `Retry-After` und Unit-Tests
+(`python3 -m unittest discover -s server/weather-proxy`). Vor produktivem
+Einsatz nur noch deployen (TLS via Reverse-Proxy davor schalten) und den
+Provider-Key als Umgebungsvariable setzen.
+
 ## Verifikation
 
 - Client-seitig abgedeckt durch JVM-Tests mit MockWebServer
