@@ -1,8 +1,6 @@
 package de.posentracker.app.ui.screens
 
 import android.app.Application
-import android.content.Context
-import android.location.LocationManager
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +26,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.posentracker.app.PosenTrackerApp
+import de.posentracker.app.data.geo.DeviceLocation
 import de.posentracker.app.data.db.CatchLogEntity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -62,24 +61,7 @@ class CatchLogViewModel(application: Application) : AndroidViewModel(application
     }
 
     /** Last known GPS fix (private pin, stays on device). */
-    fun lastKnownLocation(): Pair<Double, Double>? {
-        val manager = app
-            .getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-            ?: return null
-        val providers = listOf(
-            LocationManager.GPS_PROVIDER,
-            LocationManager.NETWORK_PROVIDER,
-        )
-        for (provider in providers) {
-            val location = try {
-                manager.getLastKnownLocation(provider)
-            } catch (_: SecurityException) {
-                null
-            }
-            if (location != null) return location.latitude to location.longitude
-        }
-        return null
-    }
+    fun lastKnownLocation(): Pair<Double, Double>? = DeviceLocation.lastKnown(app)
 }
 
 @Composable

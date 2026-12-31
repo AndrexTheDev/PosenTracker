@@ -13,20 +13,26 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -45,6 +51,7 @@ import de.posentracker.app.camera.AnalysisResolution
 import de.posentracker.app.camera.LensInfo
 import de.posentracker.app.camera.LensSelector
 import de.posentracker.app.data.db.BiteEventEntity
+import de.posentracker.app.data.geo.DeviceLocation
 import de.posentracker.app.data.prefs.AppSettings
 import de.posentracker.app.service.CameraSession
 import de.posentracker.app.service.FloatTrackerService
@@ -56,6 +63,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -170,6 +178,87 @@ class LiveTrackingViewModel(application: Application) : AndroidViewModel(applica
         CameraSession.pipeline?.setExposureCompensation(index)
         updateSettings { it.copy(exposureCompensation = index) }
     }
+
+    private val _weather = MutableStateFlow(WeatherUiState())
+    val weather: StateFlow<WeatherUiState> = _weather.asStateFlow()
+
+    /**
+     * Loads the forecast for the last known location (Room-cached for
+     * 30 min, so it also works offline at the water). Degrades to
+     * UNAVAILABLE_LOCATION when no permission/fix exists and to ERROR
+     * (keeping the previous snapshot) when the request fails.
+     */
+    fun refreshWeather() {
+        viewModelScope.launch {
+            _weather.value = WeatherUiState(
+                status = WeatherStatus.LOADING,
+                snapshot = _weather.value.snapshot,
+            )
+            val location = withContext(Dispatchers.IO) { DeviceLocation.lastKnown(app) }
+            if (location == null) {
+                _weather.value = WeatherUiState(status = WeatherStatus.UNAVAILABLE_LOCATION)
+                return@launch
+            }
+            val result = app.weatherRepository(app.settingsRepository.currentSettings)
+                .getForecast(location.first, location.second)
+            _weather.value = weatherUiStateFor(result, _weather.value.snapshot)
+        }
+    }
+}
+
+@Composable
+private fun WeatherCard(weather: WeatherUiState, onRefresh: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Wetter & Biss-Score", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.weight(1f))
+                Button(onClick = onRefresh) { Text("Aktualisieren") }
+            }
+            when (weather.status) {
+                WeatherStatus.IDLE -> Text(
+                    "Wetter wird geladen…",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                WeatherStatus.LOADING -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Lade Wetter…", style = MaterialTheme.typography.bodySmall)
+                }
+                WeatherStatus.LOADED -> {
+                    val s = weather.snapshot
+                    if (s != null) {
+                        Text(
+                            "${s.temperatureC?.let { "%.1f".format(it) } ?: "–"} °C • " +
+                                "${s.pressureHpa?.let { "%.0f".format(it) } ?: "–"} hPa • " +
+                                "Wind ${s.windSpeedMs?.let { "%.1f".format(it) } ?: "–"} m/s",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        if (!s.conditionText.isNullOrBlank()) {
+                            Text(s.conditionText, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text(
+                            "Biss-Score ${s.biteScore}/10 – Schätzung aus Luftdruck/Wind, keine Fang-Garantie.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+                WeatherStatus.UNAVAILABLE_LOCATION -> Text(
+                    "Standort nicht verfügbar. Erteile die Standort-Berechtigung " +
+                        "oder warte auf einen GPS-Fix (für die Wetterprognose).",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                WeatherStatus.ERROR -> Text(
+                    "Wetter nicht ladbar (offline oder Proxy/Konfiguration prüfen).",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            Text(
+                "Wetterdaten © WeatherAPI.com / OpenWeatherMap (siehe Einstellungen).",
+                style = MaterialTheme.typography.labelSmall,
+            )
+        }
+    }
 }
 
 @Composable
@@ -181,6 +270,9 @@ fun LiveTrackingScreen(viewModel: LiveTrackingViewModel = viewModel()) {
     val events by viewModel.recentEvents.collectAsState()
     val calibrationStatus by viewModel.calibrationStatus.collectAsState()
     val lenses by viewModel.lenses.collectAsState()
+    val weather by viewModel.weather.collectAsState()
+
+    LaunchedEffect(Unit) { viewModel.refreshWeather() }
 
     var boxW by remember { mutableFloatStateOf(0.12f) }
     var boxH by remember { mutableFloatStateOf(0.18f) }
@@ -192,6 +284,9 @@ fun LiveTrackingScreen(viewModel: LiveTrackingViewModel = viewModel()) {
             .verticalScroll(rememberScrollState())
             .padding(12.dp),
     ) {
+        WeatherCard(weather = weather, onRefresh = { viewModel.refreshWeather() })
+        Spacer(Modifier.height(12.dp))
+
         // --- Preview + tap calibration + tracking overlay ----------------
         Box(
             modifier = Modifier
