@@ -4,6 +4,7 @@ import android.content.Context
 import android.hardware.camera2.CaptureRequest
 import android.util.Size
 import androidx.camera.camera2.interop.Camera2Interop
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -128,12 +129,29 @@ class CameraPipelineManager(
         analysisExecutor.shutdown()
     }
 
+    @OptIn(ExperimentalCamera2Interop::class)
     private fun applyExposureLock(
-        builder: androidx.camera.core.UseCaseConfig.Builder<*>,
+        builder: Preview.Builder,
         iso: Int?,
         exposureTimeNs: Long?,
     ) {
-        val extender = Camera2Interop.Extender(builder)
+        applyExposureOptions(Camera2Interop.Extender(builder), iso, exposureTimeNs)
+    }
+
+    @OptIn(ExperimentalCamera2Interop::class)
+    private fun applyExposureLock(
+        builder: ImageAnalysis.Builder,
+        iso: Int?,
+        exposureTimeNs: Long?,
+    ) {
+        applyExposureOptions(Camera2Interop.Extender(builder), iso, exposureTimeNs)
+    }
+
+    private fun applyExposureOptions(
+        extender: Camera2Interop.Extender<*>,
+        iso: Int?,
+        exposureTimeNs: Long?,
+    ) {
         extender.setCaptureRequestOption(
             CaptureRequest.CONTROL_MODE,
             CaptureRequest.CONTROL_MODE_OFF,

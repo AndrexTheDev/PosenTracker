@@ -79,7 +79,7 @@ class FrameAnalyzer(
 
             val result = tracker.update(frame)
             val displayY = CoordinateTransforms.toDisplayY(
-                result.x, result.y, w, h, image.rotationDegrees
+                result.x, result.y, w, h, image.imageInfo.rotationDegrees
             )
 
             // Heuristic global-shake compensation: an implausible tracker
@@ -105,7 +105,7 @@ class FrameAnalyzer(
             onTrack(
                 TrackUiState(
                     result = result,
-                    rotationDegrees = image.rotationDegrees,
+                    rotationDegrees = image.imageInfo.rotationDegrees,
                     frameWidth = w,
                     frameHeight = h,
                     baselineY = processor.baselineY,

@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.IBinder
 import android.os.SystemClock
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.app.NotificationCompat
@@ -63,6 +64,8 @@ class FloatTrackerService : Service(), LifecycleOwner {
 
     private val registry = LifecycleRegistry(this)
     override val lifecycle: Lifecycle get() = registry
+
+    override fun onBind(intent: Intent?): IBinder? = null
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 

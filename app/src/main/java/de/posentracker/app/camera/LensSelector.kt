@@ -47,7 +47,7 @@ object LensSelector {
             }
             val physicalIds: Set<String> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 try {
-                    manager.getPhysicalCameraIds(id)
+                    chars.physicalCameraIds
                 } catch (_: Exception) {
                     emptySet()
                 }
@@ -57,7 +57,7 @@ object LensSelector {
             if (physicalIds.isNotEmpty()) {
                 for (pid in physicalIds) {
                     val pChars = try {
-                        manager.getPhysicalCameraCharacteristics(pid)
+                        manager.getCameraCharacteristics(pid)
                     } catch (_: Exception) {
                         continue
                     }
@@ -121,7 +121,7 @@ object LensSelector {
         } catch (_: Exception) {
             return false
         }
-        val focal = focals.maxOrNull() ?: return false
-        return facing == lens.facing && kotlin.math.abs(focal - lens.focalLengthMm) < 0.5f
+        val hasLensFocal = focals?.any { kotlin.math.abs(it - lens.focalLengthMm) < 0.5f } == true
+        return facing == lens.facing && hasLensFocal
     }
 }
