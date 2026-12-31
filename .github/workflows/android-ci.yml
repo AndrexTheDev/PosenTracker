@@ -131,6 +131,16 @@ jobs:
                   printf '::error::%s\n' "$(printf '%s' "$line" | sed 's/%/%25/g')"
                 done || true
           done
+          if [ -f app/build/reports/lint-results-debug.txt ]; then
+            echo "### lint-results-debug.txt — Error lines" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            grep -E "Error:" app/build/reports/lint-results-debug.txt | head -120 >> "$GITHUB_STEP_SUMMARY" || true
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            grep -E "Error:" app/build/reports/lint-results-debug.txt | head -60 \
+              | while IFS= read -r line; do
+                  printf '::error::%s\n' "$(printf '%s' "$line" | sed 's/%/%25/g')"
+                done || true
+          fi
 
       - name: Upload test & lint reports and stage logs
         if: always()

@@ -74,6 +74,12 @@ class TemplateKalmanTracker(
     private var templateMean = 0f
     private var templateStd = 1f
 
+    /** True when the captured template is (near-)uniform, e.g. a plain-colored float. */
+    private var templateFlat = false
+
+    /** Mean intensity of a flat template (for SSD-style scoring in [ncc]). */
+    private var templateRawMean = 0f
+
     private var px = 0f
     private var py = 0f
     private var vx = 0f
@@ -127,8 +133,10 @@ class TemplateKalmanTracker(
         vx = (vx + beta * rx).coerceIn(-maxVelocityPxPerFrame, maxVelocityPxPerFrame)
         vy = (vy + beta * ry).coerceIn(-maxVelocityPxPerFrame, maxVelocityPxPerFrame)
 
-        // Slow template adaptation on confident frames only.
-        if (score > 0.8f) {
+        // Slow template adaptation on confident frames only. Skipped for
+        // flat templates (blending raw intensities into the zeroed
+        // template would corrupt templateRawMean).
+        if (score > 0.8f && !templateFlat) {
             val x0 = (px - boxW / 2f).toInt().coerceIn(0, frame.width - templateW)
             val y0 = (py - boxH / 2f).toInt().coerceIn(0, frame.height - templateH)
             val fresh = extractTemplate(frame, x0, y0)
@@ -201,6 +209,15 @@ class TemplateKalmanTracker(
         val n = (templateW * templateH).toFloat()
         val mean = sum / n
         val variance = sumSq / n - mean * mean
+        if (templateFlat) {
+            // Uniform template (plain float): NCC is degenerate (a
+            // zero-variance template correlates to 0 everywhere). Score by
+            // intensity match instead: MSE against the template mean,
+            // mapped to [0,1]. Exact alignment is the unique minimum when
+            // sizes match; flat water scores low (mean far off).
+            val mse = variance + (mean - templateRawMean) * (mean - templateRawMean)
+            return (1f - sqrt(mse) / 255f).coerceIn(0f, 1f)
+        }
         if (variance <= 1f) return -1f // flat patch (water / glare) — no signal
         val std = sqrt(variance)
         // tpl is zero-mean / unit-variance, so NCC reduces to:
@@ -227,7 +244,10 @@ class TemplateKalmanTracker(
         val mean = sum / tpl.size
         var sumSq = 0f
         for (v in tpl) sumSq += (v - mean) * (v - mean)
-        val std = sqrt(sumSq / tpl.size).let { if (it < 1e-3f) 1f else it }
+        val rawStd = sqrt(sumSq / tpl.size)
+        templateFlat = rawStd < 1e-3f
+        templateRawMean = mean
+        val std = if (rawStd < 1e-3f) 1f else rawStd
         for (i in tpl.indices) tpl[i] = (tpl[i] - mean) / std
         templateMean = 0f
         templateStd = 1f
