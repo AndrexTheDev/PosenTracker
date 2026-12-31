@@ -18,3 +18,7 @@ google-services.json
 
 # Room schema exports (exportSchema = false in AppDatabase)
 app/schemas/
+
+# Python (server/weather-proxy)
+__pycache__/
+*.pyc
