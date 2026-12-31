@@ -64,7 +64,7 @@ class ThermalManager(context: Context) {
 
     fun start() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            powerManager.addOnThermalStatusChangedListener(executor, listener)
+            powerManager.addThermalStatusListener(executor, listener)
             _state.value = evaluate(powerManager.currentThermalStatus, headroom())
         } else {
             // Pre-API-29: no thermal status API available.
@@ -74,7 +74,7 @@ class ThermalManager(context: Context) {
 
     fun stop() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            powerManager.removeOnThermalStatusChangedListener(listener)
+            powerManager.removeThermalStatusListener(listener)
         }
     }
 

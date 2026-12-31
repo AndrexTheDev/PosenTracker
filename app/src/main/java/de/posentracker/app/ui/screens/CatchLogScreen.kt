@@ -63,7 +63,7 @@ class CatchLogViewModel(application: Application) : AndroidViewModel(application
 
     /** Last known GPS fix (private pin, stays on device). */
     fun lastKnownLocation(): Pair<Double, Double>? {
-        val manager = application
+        val manager = getApplication()
             .getSystemService(Context.LOCATION_SERVICE) as? LocationManager
             ?: return null
         val providers = listOf(
