@@ -1,18 +1,19 @@
-# PosenTracker CI — executed on GitHub-hosted runners (JDK 17 + Android SDK).
-# Systematic validation stages:
-#   1. JVM unit tests           (testDebugUnitTest)
-#   2. Android Lint + Debug APK (lintDebug, assembleDebug)
-#   3. Release build w/ R8      (assembleRelease, validates shrink/minify rules)
-# The Gradle wrapper is bootstrapped on the runner when missing and
-# uploaded as an artifact so it can be committed to the repo afterwards.
+# PosenTracker CI — executed on GitHub-hosted runners (JDK 17+21, Android SDK 35).
+# Systematic validation stages (verify job):
+#   1. JVM unit tests            (testDebugUnitTest)
+#   2. Android Lint + Debug APK  (lintDebug lintRelease assembleDebug)
+#   3. Release build + AAB       (assembleRelease bundleRelease, R8/shrink;
+#                                  signed iff ANDROID_KEYSTORE_* secrets exist)
+#   4. APK manifest check        (aapt2: camera FGS type + core permissions)
+# Plus a parallel instrumented smoke test on an API-35 emulator.
+# The committed Gradle wrapper (8.7) is used; it is only bootstrapped when missing.
 #
 # Diagnostics: each stage tees its output to a log file. On failure a
-# dedicated step republishes the relevant error lines as workflow
-# annotations (::error::) and into the job summary, so failures are
-# visible via the GitHub API (check-runs annotations/output) even when
-# raw log downloads are unavailable. Stages use continue-on-error so a
-# single run surfaces as much information as possible; a final gate
-# step fails the job if any stage failed.
+# dedicated step republishes error lines as workflow annotations (::error::),
+# so failures are visible via the GitHub API (check-runs annotations) even
+# when raw log downloads are unavailable. Stages use continue-on-error so a
+# single run surfaces as much information as possible; a final gate step
+# fails the job if any stage failed.
 
 name: Android CI
 
@@ -32,9 +33,13 @@ permissions:
 
 jobs:
   verify:
-    name: Unit tests, Lint, Debug+Release build
+    name: Unit tests, Lint, Debug+Release build (JDK ${{ matrix.java }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ["17", "21"]
 
     env:
       GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.parallel=true"
@@ -43,11 +48,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Set up JDK ${{ matrix.java }}
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: ${{ matrix.java }}
 
       - name: Set up Gradle 8.7 (with cache)
         uses: gradle/actions/setup-gradle@v4
@@ -90,19 +95,35 @@ jobs:
           set -o pipefail
           ./gradlew --no-daemon testDebugUnitTest --stacktrace 2>&1 | tee ci-stage1.log
 
-      - name: Stage 2 - Lint (debug) + assembleDebug
+      - name: Stage 2 - Lint (debug+release) + assembleDebug
         id: s2
         continue-on-error: true
         run: |
           set -o pipefail
-          ./gradlew --no-daemon lintDebug assembleDebug --stacktrace 2>&1 | tee ci-stage2.log
+          ./gradlew --no-daemon lintDebug lintRelease assembleDebug --stacktrace 2>&1 | tee ci-stage2.log
 
-      - name: Stage 3 - assembleRelease (R8 + resource shrinking)
+      - name: Configure release signing (only if keystore secret present)
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KS_KEYPASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/signing"
+          printf '%s' "$KS_B64" | base64 --decode > "$RUNNER_TEMP/signing/upload.keystore"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/signing/upload.keystore" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_ALIAS=${KS_ALIAS:-upload}" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_PASSWORD=${KS_KEYPASS:-$KS_PASS}" >> "$GITHUB_ENV"
+          echo "Release signing configured from CI secrets."
+
+      - name: Stage 3 - assembleRelease + bundleRelease (R8, AAB)
         id: s3
         continue-on-error: true
         run: |
           set -o pipefail
-          ./gradlew --no-daemon assembleRelease --stacktrace 2>&1 | tee ci-stage3.log
+          ./gradlew --no-daemon assembleRelease bundleRelease --stacktrace 2>&1 | tee ci-stage3.log
 
       - name: Publish failure diagnostics (annotations + job summary)
         if: always() && (steps.s1.outcome == 'failure' || steps.s2.outcome == 'failure' || steps.s3.outcome == 'failure')
@@ -117,7 +138,7 @@ jobs:
             [ -f "$f" ] || continue
             echo "### $f — error lines" >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
-            grep -E "^(e:|w:)|error:|FAILED|What went wrong|Execution failed|Could not|AssertionError|expected:|lint.*(Error|error)" "$f" \
+            grep -E "^(e:|w:)|error:|FAILED|What went wrong|Execution failed|Could not|AssertionError|expected:|lint.*(Error|error)|Error:" "$f" \
               | head -120 >> "$GITHUB_STEP_SUMMARY" || true
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             echo "### $f — last 80 lines" >> "$GITHUB_STEP_SUMMARY"
@@ -125,32 +146,73 @@ jobs:
             tail -n 80 "$f" >> "$GITHUB_STEP_SUMMARY" || true
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             # Same error lines as workflow annotations (retrievable via API)
-            grep -E "^(e:)|error:|FAILED|What went wrong|Execution failed|AssertionError" "$f" \
+            grep -E "^(e:)|error:|FAILED|What went wrong|Execution failed|AssertionError|Error:" "$f" \
               | head -60 \
               | while IFS= read -r line; do
                   printf '::error::%s\n' "$(printf '%s' "$line" | sed 's/%/%25/g')"
                 done || true
           done
-          if [ -f app/build/reports/lint-results-debug.txt ]; then
-            echo "### lint-results-debug.txt — Error lines" >> "$GITHUB_STEP_SUMMARY"
+          for f in app/build/reports/lint-results-debug.txt app/build/reports/lint-results-release.txt; do
+            [ -f "$f" ] || continue
+            echo "### $f — Error lines" >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
-            grep -E "Error:" app/build/reports/lint-results-debug.txt | head -120 >> "$GITHUB_STEP_SUMMARY" || true
+            grep -E "Error:" "$f" | head -120 >> "$GITHUB_STEP_SUMMARY" || true
             echo '```' >> "$GITHUB_STEP_SUMMARY"
-            grep -E "Error:" app/build/reports/lint-results-debug.txt | head -60 \
+            grep -E "Error:" "$f" | head -60 \
               | while IFS= read -r line; do
                   printf '::error::%s\n' "$(printf '%s' "$line" | sed 's/%/%25/g')"
                 done || true
+          done
+
+      - name: Verify APK manifest (camera FGS type + core permissions)
+        if: always()
+        run: |
+          APK=$(ls app/build/outputs/apk/debug/*.apk 2>/dev/null | head -n1 || true)
+          if [ -z "$APK" ]; then
+            echo "::warning::Debug APK fehlt - Manifest-Check uebersprungen (Gate entscheidet ueber den Job-Status)."
+            exit 0
           fi
+          AAPT2="$ANDROID_HOME/build-tools/35.0.0/aapt2"
+          if [ ! -x "$AAPT2" ]; then
+            echo "::error::aapt2 nicht gefunden unter $AAPT2"
+            exit 1
+          fi
+          echo "Pruefe $APK mit $AAPT2"
+          fail=0
+          check_perm() {
+            if "$AAPT2" dump permissions "$APK" | grep -q "name='android.permission.$1'"; then
+              echo "OK permission $1"
+            else
+              echo "::error::APK fehlt Permission android.permission.$1"; fail=1
+            fi
+          }
+          check_perm CAMERA
+          check_perm FOREGROUND_SERVICE
+          check_perm FOREGROUND_SERVICE_CAMERA
+          check_perm POST_NOTIFICATIONS
+          if "$AAPT2" dump xmltree "$APK" AndroidManifest.xml | grep -q 'foregroundServiceType.*camera'; then
+            echo "OK foregroundServiceType=camera"
+          else
+            echo "::error::APK-Manifest: foregroundServiceType=camera fehlt"; fail=1
+          fi
+          if "$AAPT2" dump xmltree "$APK" AndroidManifest.xml | grep -q 'FloatTrackerService'; then
+            echo "OK FloatTrackerService deklariert"
+          else
+            echo "::error::APK-Manifest: FloatTrackerService fehlt"; fail=1
+          fi
+          exit $fail
 
       - name: Upload test & lint reports and stage logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-and-lint-reports
+          name: test-and-lint-reports-jdk${{ matrix.java }}
           path: |
             app/build/reports/tests/
             app/build/reports/lint-results-debug.html
             app/build/reports/lint-results-debug.txt
+            app/build/reports/lint-results-release.html
+            app/build/reports/lint-results-release.txt
             app/build/test-results/
             ci-stage*.log
           if-no-files-found: ignore
@@ -160,25 +222,21 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: apks
+          name: apks-jdk${{ matrix.java }}
           path: |
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk
           if-no-files-found: ignore
           retention-days: 14
 
-      - name: Upload Gradle wrapper (for committing to repo)
+      - name: Upload release bundle (AAB)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: gradle-wrapper
-          path: |
-            gradlew
-            gradlew.bat
-            gradle/wrapper/gradle-wrapper.jar
-            gradle/wrapper/gradle-wrapper.properties
+          name: aab-jdk${{ matrix.java }}
+          path: app/build/outputs/bundle/release/*.aab
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 14
 
       - name: Gate - fail job if any stage failed
         if: always()
