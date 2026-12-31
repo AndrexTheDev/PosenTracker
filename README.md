@@ -47,6 +47,8 @@ Oder Projekt in Android Studio öffnen (AGP 8.5.2).
 - [Architektur](docs/ARCHITECTURE.md) — Pipeline, Tracking, FGS, Thermal, Audio
 - [Lizenz-BOM](docs/LICENSE-BOM.md) — Apache-2.0-Stack, AGPL-Ausschlüsse, Wetter-Lizenzen
 - [Play-Store-Checkliste](docs/PLAY-STORE-CHECKLIST.md) — FGS-Deklaration, Data Safety, Attribution
+- [Datenschutzerklärung](docs/PRIVACY-POLICY.md) — lokal-first Datenverarbeitung (Entwurf für GitHub Pages)
+- [Wetter-Proxy-Spezifikation](docs/WEATHER-PROXY.md) — Endpunkt-Vertrag für den eigenen Server-Proxy
 
 ## Ehrliches Erwartungsmanagement
 
