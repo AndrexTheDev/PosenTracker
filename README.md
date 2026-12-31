@@ -29,12 +29,16 @@ per Smartphone-Kamera** — mit Echtzeit-Bissalarmen, lokalem Fangbuch,
 Voraussetzungen: JDK 17, Android SDK (compileSdk 35).
 
 ```bash
-# Gradle-Wrapper einmalig erzeugen (falls gradlew fehlt):
-gradle wrapper --gradle-version 8.7
-
-./gradlew assembleDebug     # APK bauen
-./gradlew test              # Unit-Tests (Biss-Logik, Tracker, Thermal)
+./gradlew assembleDebug                       # Debug-APK bauen
+./gradlew testDebugUnitTest                   # JVM-Unit-Tests (Biss-Logik, Tracker, Thermal)
+./gradlew lintDebug assembleRelease           # Lint + Release-Build (R8)
+./gradlew connectedDebugAndroidTest           # Instrumented Smoke-Test (Emulator/Gerät)
 ```
+
+Der Gradle-Wrapper (8.7) ist im Repo eingecheckt. Die GitHub-Actions-Pipeline
+(`.github/workflows/android-ci.yml`) führt dieselben Schritte auf einem
+GitHub-Runner mit JDK 17 + Android SDK 35 aus (Unit-Tests, Lint, Debug- und
+Release-Build sowie Emulator-Smoke-Test).
 
 Oder Projekt in Android Studio öffnen (AGP 8.5.2).
 

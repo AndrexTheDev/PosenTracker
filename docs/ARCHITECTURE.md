@@ -100,10 +100,15 @@ Batch + exponentieller 429-Backoff. Biss-Score = transparente Heuristik.
 ## Bauen
 
 ```bash
-# Gradle-Wrapper einmalig erzeugen (falls nicht vorhanden):
-gradle wrapper --gradle-version 8.7
 ./gradlew assembleDebug
-./gradlew test
+./gradlew testDebugUnitTest
+./gradlew lintDebug assembleRelease
+./gradlew connectedDebugAndroidTest
 ```
+
+Der Gradle-Wrapper (8.7, `gradle/wrapper/gradle-wrapper.jar`) ist eingecheckt.
+GitHub Actions (`.github/workflows/android-ci.yml`) validiert jeden Push auf
+einem Runner mit JDK 17 + Android SDK 35: JVM-Unit-Tests, Lint, Debug-/
+Release-Build (R8) und ein instrumentierter Emulator-Smoke-Test (API 35).
 
 Oder in Android Studio öffnen (AGP 8.5.2, JDK 17, compileSdk 35).
