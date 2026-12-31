@@ -7,6 +7,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.speech.tts.TextToSpeech
 import de.posentracker.app.tracking.BiteEventType
+import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Locale
@@ -40,6 +41,7 @@ class LowLatencyAlertEngine(
     context: Context,
     private val settingsProvider: () -> AlertSettings,
 ) {
+    private val appContext: Context = context.applicationContext
     private val soundPool: SoundPool
     private var dipSoundId = 0
     private var liftSoundId = 0
@@ -115,22 +117,56 @@ class LowLatencyAlertEngine(
         tts.shutdown()
     }
 
-    /** Synthesizes a short decaying sine ping as 16-bit mono PCM (44.1 kHz). */
+    /**
+     * Synthesizes a short decaying sine ping as 16-bit mono PCM (44.1 kHz),
+     * writes it as a WAV file to the cache dir and loads it into SoundPool.
+     * (SoundPool.load has no ByteBuffer overload; the WAV file is only a
+     * few KB — far below the 1 MB uncompressed-per-clip limit.)
+     */
     private fun loadPing(frequencyHz: Float, durationMs: Int): Int {
-        val sampleRate = 44_100
-        val samples = sampleRate * durationMs / 1000
-        val buffer = ByteBuffer.allocate(samples * 2).order(ByteOrder.LITTLE_ENDIAN)
-        val durationSec = durationMs / 1000f
-        for (i in 0 until samples) {
-            val t = i.toFloat() / sampleRate
-            val envelope = exp(-3f * t / durationSec)
-            val value = (sin(2 * PI * frequencyHz * t) * envelope * 0.7f * Short.MAX_VALUE)
-                .toInt()
-                .toShort()
-            buffer.putShort(value)
+        return try {
+            val sampleRate = 44_100
+            val samples = sampleRate * durationMs / 1000
+            val pcm = ByteBuffer.allocate(samples * 2).order(ByteOrder.LITTLE_ENDIAN)
+            val durationSec = durationMs / 1000f
+            for (i in 0 until samples) {
+                val t = i.toFloat() / sampleRate
+                val envelope = exp(-3f * t / durationSec)
+                val value = (sin(2 * PI * frequencyHz * t) * envelope * 0.7f * Short.MAX_VALUE)
+                    .toInt()
+                    .toShort()
+                pcm.putShort(value)
+            }
+            val wavFile = File(
+                appContext.cacheDir,
+                "ping_${frequencyHz.toInt()}hz_${durationMs}ms.wav",
+            )
+            writeWav(wavFile, pcm.array(), sampleRate)
+            soundPool.load(wavFile.absolutePath, 1)
+        } catch (e: Exception) {
+            0 // Degraded: no sound for this ping; vibration/TTS still alert.
         }
-        buffer.rewind()
-        // SoundPool.load(ByteBuffer, offset, length, priority): offset/length in bytes.
-        return soundPool.load(buffer, 0, buffer.capacity(), 1)
+    }
+
+    /** Writes a canonical 44-byte-header PCM WAV (mono, 16-bit, little-endian). */
+    private fun writeWav(file: File, pcm: ByteArray, sampleRate: Int) {
+        val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+        header.put("RIFF".toByteArray(Charsets.US_ASCII))
+        header.putInt(36 + pcm.size)
+        header.put("WAVE".toByteArray(Charsets.US_ASCII))
+        header.put("fmt ".toByteArray(Charsets.US_ASCII))
+        header.putInt(16) // Subchunk1Size (PCM)
+        header.putShort(1) // AudioFormat = PCM
+        header.putShort(1) // NumChannels = mono
+        header.putInt(sampleRate)
+        header.putInt(sampleRate * 2) // ByteRate
+        header.putShort(2) // BlockAlign
+        header.putShort(16) // BitsPerSample
+        header.put("data".toByteArray(Charsets.US_ASCII))
+        header.putInt(pcm.size)
+        file.outputStream().use { out ->
+            out.write(header.array())
+            out.write(pcm)
+        }
     }
 }

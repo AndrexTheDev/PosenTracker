@@ -1,8 +1,7 @@
 package de.posentracker.app.camera
 
 import android.content.Context
-import android.hardware.camera2.CameraCharacteristics
-import android.hardware.camera2.CameraMetadata
+import android.hardware.camera2.CaptureRequest
 import android.util.Size
 import androidx.camera.camera2.interop.Camera2Interop
 import androidx.camera.core.Camera
@@ -12,6 +11,8 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.lifecycle.LifecycleOwner
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 /** Analysis resolution presets (thermal throttling steps down through these). */
 enum class AnalysisResolution(val size: Size) {
@@ -41,6 +42,9 @@ class CameraPipelineManager(
     private var camera: Camera? = null
     private var preview: Preview? = null
     private var imageAnalysis: ImageAnalysis? = null
+
+    /** Single analysis thread (CameraX setAnalyzer requires an Executor). */
+    private var analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor()
 
     @Volatile
     var currentZoomRatio: Float = 1f
@@ -78,7 +82,10 @@ class CameraPipelineManager(
 
         val newPreview = previewBuilder.build()
         val newAnalysis = analysisBuilder.build()
-        newAnalysis.setAnalyzer(analyzer)
+        if (analysisExecutor.isShutdown) {
+            analysisExecutor = Executors.newSingleThreadExecutor()
+        }
+        newAnalysis.setAnalyzer(analysisExecutor, analyzer)
 
         cameraProvider.unbindAll()
         camera = cameraProvider.bindToLifecycle(
@@ -116,29 +123,34 @@ class CameraPipelineManager(
         imageAnalysis = null
     }
 
+    /** Shuts down the analysis executor. Call once when the owner goes away. */
+    fun close() {
+        analysisExecutor.shutdown()
+    }
+
     private fun applyExposureLock(
-        builder: androidx.camera.core.UseCase.Builder<*>,
+        builder: androidx.camera.core.UseCaseConfig.Builder<*>,
         iso: Int?,
         exposureTimeNs: Long?,
     ) {
         val extender = Camera2Interop.Extender(builder)
         extender.setCaptureRequestOption(
-            CameraCharacteristics.CONTROL_MODE,
-            CameraMetadata.CONTROL_MODE_OFF,
+            CaptureRequest.CONTROL_MODE,
+            CaptureRequest.CONTROL_MODE_OFF,
         )
         extender.setCaptureRequestOption(
-            CameraCharacteristics.CONTROL_AE_MODE,
-            CameraMetadata.CONTROL_AE_MODE_OFF,
+            CaptureRequest.CONTROL_AE_MODE,
+            CaptureRequest.CONTROL_AE_MODE_OFF,
         )
         if (iso != null) {
             extender.setCaptureRequestOption(
-                CameraCharacteristics.SENSOR_SENSITIVITY,
+                CaptureRequest.SENSOR_SENSITIVITY,
                 iso,
             )
         }
         if (exposureTimeNs != null) {
             extender.setCaptureRequestOption(
-                CameraCharacteristics.SENSOR_EXPOSURE_TIME,
+                CaptureRequest.SENSOR_EXPOSURE_TIME,
                 exposureTimeNs,
             )
         }

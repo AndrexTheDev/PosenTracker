@@ -164,7 +164,10 @@ class FloatTrackerService : Service(), LifecycleOwner {
         isRunning = false
         CameraSession.setRunning(false)
         thermalManager.stop()
-        if (::pipeline.isInitialized) pipeline.unbind()
+        if (::pipeline.isInitialized) {
+            pipeline.unbind()
+            pipeline.close()
+        }
         CameraSession.pipeline = null
         CameraSession.analyzer = null
         CameraSession.tracker = null
