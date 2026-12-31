@@ -36,7 +36,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -46,14 +46,23 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK packages (platform 35, build-tools 35.0.0)
+      - name: Locate Android SDK and install packages (platform 35, build-tools 35.0.0)
         run: |
+          echo "ANDROID_HOME (image) = ${ANDROID_HOME:-unset}"
+          if [ -z "${ANDROID_HOME:-}" ] || [ ! -d "${ANDROID_HOME:-}" ]; then
+            for cand in /usr/local/lib/android/sdk "$HOME/Android/Sdk" /opt/android-sdk; do
+              if [ -d "$cand" ]; then export ANDROID_HOME="$cand"; break; fi
+            done
+          fi
+          echo "ANDROID_HOME (resolved) = ${ANDROID_HOME:-unset}"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/cmdline-tools/bin:$ANDROID_HOME/platform-tools:$PATH"
+          which sdkmanager || { echo "::error::sdkmanager not found under $ANDROID_HOME"; ls "$ANDROID_HOME" || true; exit 1; }
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-          sdkmanager --list_installed | grep -E "platforms;android-35|build-tools;35" || true
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          sdkmanager --list_installed | grep -E "platforms;android-35|build-tools;35\.0\.0" \
+            || { echo "::error::Expected SDK packages missing:"; sdkmanager --list_installed; exit 1; }
 
       - name: Bootstrap Gradle wrapper if missing
         run: |
