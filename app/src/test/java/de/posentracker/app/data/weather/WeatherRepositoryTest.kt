@@ -115,7 +115,7 @@ class WeatherRepositoryTest {
     }
 
     @Test
-    fun weatherApiDirectUrlCarriesCoordsAndKeyInDevMode {
+    fun weatherApiDirectUrlCarriesCoordsAndKeyInDevMode() {
         val url = WeatherApiComProvider().buildUrl(52.52, 13.405, "KEY123")
         assertTrue(url.startsWith("https://api.weatherapi.com/v1/forecast.json?"))
         assertTrue(url.contains("key=KEY123"))

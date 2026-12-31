@@ -211,7 +211,7 @@ jobs:
               | while IFS= read -r mline; do
                   printf '::warning::MANIFEST> %s\n' "$(printf '%s' "$mline" | sed 's/%/%25/g')"
                 done || true
-            if grep -Eq 'foregroundServiceType="camera"|foregroundServiceType\([^)]*\)="camera"|foregroundServiceType="64"|foregroundServiceType\([^)]*\)="64"' "$MANIFEST_FILE"; then
+            if grep -Eq 'foregroundServiceType="camera"|foregroundServiceType\([^)]*\)="camera"|foregroundServiceType="64"|foregroundServiceType\([^)]*\)="64"|foregroundServiceType="0x40"|foregroundServiceType\([^)]*\)="0x40"' "$MANIFEST_FILE"; then
               echo "OK foregroundServiceType=camera"
             else
               echo "::error::APK-Manifest: foregroundServiceType=camera fehlt"; fail=1
