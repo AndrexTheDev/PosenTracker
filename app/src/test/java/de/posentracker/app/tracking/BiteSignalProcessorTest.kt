@@ -17,8 +17,8 @@ class BiteSignalProcessorTest {
         processor: BiteSignalProcessor,
         fromMs: Long,
         toMs: Long,
-        y: (Long) -> Float,
         found: Boolean = true,
+        y: (Long) -> Float,
     ): List<BiteSignal> {
         val events = mutableListOf<BiteSignal>()
         var t = fromMs
@@ -100,7 +100,7 @@ class BiteSignalProcessorTest {
         feed(processor, 0, 3_000) { calmWave(it) }
         // Push the float down (+10 px), then lose tracking.
         feed(processor, 3_020, 3_200) { 110f }
-        val events = feed(processor, 3_220, 4_000, { 110f }, found = false)
+        val events = feed(processor, 3_220, 4_000, found = false) { 110f }
         assertEquals(1, events.size)
         assertEquals(BiteEventType.SINK_DISAPPEAR, events[0].type)
     }
@@ -109,7 +109,7 @@ class BiteSignalProcessorTest {
     fun `tracking loss at baseline is lost track`() {
         val processor = BiteSignalProcessor(preset)
         feed(processor, 0, 3_000) { calmWave(it) }
-        val events = feed(processor, 3_020, 4_000, { calmWave(it) }, found = false)
+        val events = feed(processor, 3_020, 4_000, found = false) { calmWave(it) }
         assertEquals(1, events.size)
         assertEquals(BiteEventType.LOST_TRACK, events[0].type)
     }

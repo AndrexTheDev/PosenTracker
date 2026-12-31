@@ -2,6 +2,7 @@ package de.posentracker.app.service
 
 import android.os.PowerManager
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ThermalManagerTest {
