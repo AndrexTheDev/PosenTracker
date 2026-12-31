@@ -1,0 +1,25 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Water -->
+    <path
+        android:fillColor="#1B4F72"
+        android:pathData="M0,78 L108,78 L108,108 L0,108 Z" />
+    <!-- Antenna -->
+    <path
+        android:fillColor="#F5F5F5"
+        android:pathData="M52,14 L56,14 L56,52 L52,52 Z" />
+    <!-- Float body: white top, red bottom -->
+    <path
+        android:fillColor="#F5F5F5"
+        android:pathData="M54,50 m-16,0 a16,16 0,1 0,32,0 a16,16 0,1 0,-32,0" />
+    <path
+        android:fillColor="#E53935"
+        android:pathData="M38,58 a16,16 0,0 0,32,0 L70,58 L38,58 Z" />
+    <!-- Ripple -->
+    <path
+        android:fillColor="#5DADE2"
+        android:pathData="M20,86 q10,-6 20,0 t20,0 t20,0 t20,0" />
+</vector>

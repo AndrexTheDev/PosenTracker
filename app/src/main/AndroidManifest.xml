@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Camera: live float tracking (runtime permission requested in MainActivity) -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- Foreground service (camera type) — Android 14+ (API 34) requirements:
+         FOREGROUND_SERVICE + FOREGROUND_SERVICE_CAMERA + android:foregroundServiceType="camera"
+         on the <service> element below. See docs/PLAY-STORE-CHECKLIST.md. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+
+    <!-- Notifications: bite alerts + FGS notification (runtime permission on API 33+) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Vibration bite alerts -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- Weather forecast + private GPS pin in catch log -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <!-- Weather API via own server proxy (keys never ship in the APK) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="true" />
+
+    <application
+        android:name=".PosenTrackerApp"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Posentracker">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Posentracker">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Camera foreground service. Started ONLY from a visible Activity via
+             direct user interaction (never from background / BOOT_COMPLETED),
+             otherwise Android 14+ throws ForegroundServiceStartNotAllowedException. -->
+        <service
+            android:name=".service.FloatTrackerService"
+            android:exported="false"
+            android:foregroundServiceType="camera" />
+    </application>
+</manifest>
