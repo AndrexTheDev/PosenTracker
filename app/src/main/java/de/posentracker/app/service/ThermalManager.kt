@@ -1,8 +1,10 @@
 package de.posentracker.app.service
 
 import android.content.Context
+import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,6 +50,8 @@ class ThermalManager(context: Context) {
     private val powerManager: PowerManager =
         context.getSystemService(PowerManager::class.java)
 
+    private val executor = ContextCompat.getMainExecutor(context)
+
     private val _state = MutableStateFlow(ThermalState.NORMAL)
     val state: StateFlow<ThermalState> = _state.asStateFlow()
 
@@ -59,16 +63,24 @@ class ThermalManager(context: Context) {
     }
 
     fun start() {
-        powerManager.addOnThermalStatusChangedListener(listener)
-        _state.value = evaluate(powerManager.currentThermalStatus, headroom())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            powerManager.addOnThermalStatusChangedListener(executor, listener)
+            _state.value = evaluate(powerManager.currentThermalStatus, headroom())
+        } else {
+            // Pre-API-29: no thermal status API available.
+            _state.value = evaluate(STATUS_UNKNOWN, headroom())
+        }
     }
 
     fun stop() {
-        powerManager.removeOnThermalStatusChangedListener(listener)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            powerManager.removeOnThermalStatusChangedListener(listener)
+        }
     }
 
     /** ADPF headroom in [0, ~1+]; NaN when unavailable. Polled <= 1x/10 s. */
     fun headroom(): Float {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return Float.NaN
         val now = SystemClock.elapsedRealtime()
         if (now - lastHeadroomCheckMs < 10_000) return lastHeadroom
         lastHeadroomCheckMs = now
@@ -81,6 +93,8 @@ class ThermalManager(context: Context) {
     }
 
     companion object {
+        /** Sentinel status when the thermal API is unavailable (pre-API-29). */
+        const val STATUS_UNKNOWN = -1
         /**
          * Pure mapping (unit-tested): headroom takes precedence when valid,
          * otherwise the OEM thermal status is used.

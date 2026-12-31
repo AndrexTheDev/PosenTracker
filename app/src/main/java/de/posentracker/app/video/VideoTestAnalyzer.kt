@@ -65,7 +65,8 @@ class VideoTestAnalyzer(private val context: Context) {
                 val bitmap = retriever.getFrameAtTime(
                     t * 1000,
                     MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                ) ?: run {
+                )
+                if (bitmap == null) {
                     t += stepMs
                     continue
                 }

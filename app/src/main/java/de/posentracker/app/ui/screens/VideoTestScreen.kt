@@ -43,7 +43,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.posentracker.app.tracking.BiteSignal
 import de.posentracker.app.tracking.SensitivityPreset
-import de.posentracker.app.tracking.VideoCalibration
+import de.posentracker.app.video.VideoCalibration
 import de.posentracker.app.video.VideoTestAnalyzer
 import de.posentracker.app.video.VideoTestResult
 import kotlinx.coroutines.Dispatchers
