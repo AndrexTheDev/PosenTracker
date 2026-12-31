@@ -193,15 +193,30 @@ jobs:
           check_perm FOREGROUND_SERVICE
           check_perm FOREGROUND_SERVICE_CAMERA
           check_perm POST_NOTIFICATIONS
-          if "$AAPT2" dump xmltree "$APK" AndroidManifest.xml | grep -q 'foregroundServiceType.*camera'; then
-            echo "OK foregroundServiceType=camera"
-          else
-            echo "::error::APK-Manifest: foregroundServiceType=camera fehlt"; fail=1
+          MANIFEST_FILE="$(mktemp)"
+          APKANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          if [ -x "$APKANALYZER" ]; then
+            "$APKANALYZER" manifest print "$APK" > "$MANIFEST_FILE" 2>/dev/null || true
           fi
-          if "$AAPT2" dump xmltree "$APK" AndroidManifest.xml | grep -q 'FloatTrackerService'; then
-            echo "OK FloatTrackerService deklariert"
+          if [ ! -s "$MANIFEST_FILE" ]; then
+            "$AAPT2" dump xmltree "$APK" --file AndroidManifest.xml > "$MANIFEST_FILE" 2>/dev/null || true
+          fi
+          if [ ! -s "$MANIFEST_FILE" ]; then
+            "$AAPT2" dump xmltree "$APK" AndroidManifest.xml > "$MANIFEST_FILE" 2>/dev/null || true
+          fi
+          if [ ! -s "$MANIFEST_FILE" ]; then
+            echo "::error::APK-Manifest konnte nicht ausgelesen werden (apkanalyzer/aapt2)"; fail=1
           else
-            echo "::error::APK-Manifest: FloatTrackerService fehlt"; fail=1
+            if grep -Eq 'foregroundServiceType="camera"|foregroundServiceType\([^)]*\)="camera"' "$MANIFEST_FILE"; then
+              echo "OK foregroundServiceType=camera"
+            else
+              echo "::error::APK-Manifest: foregroundServiceType=camera fehlt"; fail=1
+            fi
+            if grep -q 'FloatTrackerService' "$MANIFEST_FILE"; then
+              echo "OK FloatTrackerService deklariert"
+            else
+              echo "::error::APK-Manifest: FloatTrackerService fehlt"; fail=1
+            fi
           fi
           exit $fail
 
