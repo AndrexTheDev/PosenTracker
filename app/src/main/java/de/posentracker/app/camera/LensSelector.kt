@@ -1,10 +1,12 @@
 package de.posentracker.app.camera
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.os.Build
 import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
 
@@ -28,6 +30,11 @@ data class LensInfo(
  * [CameraSelector.Builder.addCameraFilter] guarantees the tele module is
  * used for distant floats (with an "Auto" fallback for low light).
  */
+// Camera2CameraInfo is @ExperimentalCamera2Interop; Kotlin @OptIn is present
+// at the use site in matches(). AGP 8.5 lint does not recognize Kotlin @OptIn
+// for this Java-defined opt-in API — targeted suppression (see also
+// CameraPipelineManager).
+@SuppressLint("UnsafeOptInUsageError")
 object LensSelector {
 
     fun enumerate(context: Context): List<LensInfo> {
@@ -109,6 +116,7 @@ object LensSelector {
     fun defaultSelector(): CameraSelector =
         CameraSelector.DEFAULT_BACK_CAMERA
 
+    @OptIn(ExperimentalCamera2Interop::class)
     private fun matches(info: CameraInfo, lens: LensInfo): Boolean {
         val cam2 = info as? Camera2CameraInfo ?: return false
         val focals = try {
