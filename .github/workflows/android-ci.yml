@@ -1,10 +1,18 @@
 # PosenTracker CI — executed on GitHub-hosted runners (JDK 17 + Android SDK).
 # Systematic validation stages:
-#   1. JVM unit tests          (testDebugUnitTest)
+#   1. JVM unit tests           (testDebugUnitTest)
 #   2. Android Lint + Debug APK (lintDebug, assembleDebug)
-#   3. Release build w/ R8     (assembleRelease, validates shrink/minify rules)
+#   3. Release build w/ R8      (assembleRelease, validates shrink/minify rules)
 # The Gradle wrapper is bootstrapped on the runner when missing and
 # uploaded as an artifact so it can be committed to the repo afterwards.
+#
+# Diagnostics: each stage tees its output to a log file. On failure a
+# dedicated step republishes the relevant error lines as workflow
+# annotations (::error::) and into the job summary, so failures are
+# visible via the GitHub API (check-runs annotations/output) even when
+# raw log downloads are unavailable. Stages use continue-on-error so a
+# single run surfaces as much information as possible; a final gate
+# step fails the job if any stage failed.
 
 name: Android CI
 
@@ -76,15 +84,55 @@ jobs:
           ./gradlew --version
 
       - name: Stage 1 - JVM unit tests
-        run: ./gradlew --no-daemon testDebugUnitTest --stacktrace
+        id: s1
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon testDebugUnitTest --stacktrace 2>&1 | tee ci-stage1.log
 
       - name: Stage 2 - Lint (debug) + assembleDebug
-        run: ./gradlew --no-daemon lintDebug assembleDebug --stacktrace
+        id: s2
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon lintDebug assembleDebug --stacktrace 2>&1 | tee ci-stage2.log
 
       - name: Stage 3 - assembleRelease (R8 + resource shrinking)
-        run: ./gradlew --no-daemon assembleRelease --stacktrace
+        id: s3
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon assembleRelease --stacktrace 2>&1 | tee ci-stage3.log
 
-      - name: Upload test & lint reports
+      - name: Publish failure diagnostics (annotations + job summary)
+        if: always() && (steps.s1.outcome == 'failure' || steps.s2.outcome == 'failure' || steps.s3.outcome == 'failure')
+        run: |
+          {
+            echo "## ❌ CI stage failure diagnostics"
+            echo ""
+            echo "Stage outcomes: s1=${{ steps.s1.outcome }} s2=${{ steps.s2.outcome }} s3=${{ steps.s3.outcome }}"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+          for f in ci-stage1.log ci-stage2.log ci-stage3.log; do
+            [ -f "$f" ] || continue
+            echo "### $f — error lines" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            grep -E "^(e:|w:)|error:|FAILED|What went wrong|Execution failed|Could not|AssertionError|expected:|lint.*(Error|error)" "$f" \
+              | head -120 >> "$GITHUB_STEP_SUMMARY" || true
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            echo "### $f — last 80 lines" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 80 "$f" >> "$GITHUB_STEP_SUMMARY" || true
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            # Same error lines as workflow annotations (retrievable via API)
+            grep -E "^(e:)|error:|FAILED|What went wrong|Execution failed|AssertionError" "$f" \
+              | head -60 \
+              | while IFS= read -r line; do
+                  printf '::error::%s\n' "$(printf '%s' "$line" | sed 's/%/%25/g')"
+                done || true
+          done
+
+      - name: Upload test & lint reports and stage logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -94,6 +142,7 @@ jobs:
             app/build/reports/lint-results-debug.html
             app/build/reports/lint-results-debug.txt
             app/build/test-results/
+            ci-stage*.log
           if-no-files-found: ignore
           retention-days: 14
 
@@ -120,3 +169,14 @@ jobs:
             gradle/wrapper/gradle-wrapper.properties
           if-no-files-found: ignore
           retention-days: 7
+
+      - name: Gate - fail job if any stage failed
+        if: always()
+        run: |
+          if [ "${{ steps.s1.outcome }}" = "failure" ] \
+             || [ "${{ steps.s2.outcome }}" = "failure" ] \
+             || [ "${{ steps.s3.outcome }}" = "failure" ]; then
+            echo "::error::One or more CI stages failed — see diagnostics above (annotations + job summary)."
+            exit 1
+          fi
+          echo "All CI stages passed."
