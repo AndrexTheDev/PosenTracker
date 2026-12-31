@@ -1,0 +1,113 @@
+# PosenTracker CI — executed on GitHub-hosted runners (JDK 17 + Android SDK).
+# Systematic validation stages:
+#   1. JVM unit tests          (testDebugUnitTest)
+#   2. Android Lint + Debug APK (lintDebug, assembleDebug)
+#   3. Release build w/ R8     (assembleRelease, validates shrink/minify rules)
+# The Gradle wrapper is bootstrapped on the runner when missing and
+# uploaded as an artifact so it can be committed to the repo afterwards.
+
+name: Android CI
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Unit tests, Lint, Debug+Release build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    env:
+      GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.parallel=true"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.7 (with cache)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages (platform 35, build-tools 35.0.0)
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          sdkmanager --list_installed | grep -E "platforms;android-35|build-tools;35" || true
+
+      - name: Bootstrap Gradle wrapper if missing
+        run: |
+          if [ ! -f gradlew ]; then
+            echo "gradlew missing - generating wrapper (Gradle 8.7)"
+            gradle wrapper --gradle-version 8.7 --distribution-type bin
+          else
+            echo "gradlew present - using committed wrapper"
+          fi
+          chmod +x gradlew
+          ./gradlew --version
+
+      - name: Stage 1 - JVM unit tests
+        run: ./gradlew --no-daemon testDebugUnitTest --stacktrace
+
+      - name: Stage 2 - Lint (debug) + assembleDebug
+        run: ./gradlew --no-daemon lintDebug assembleDebug --stacktrace
+
+      - name: Stage 3 - assembleRelease (R8 + resource shrinking)
+        run: ./gradlew --no-daemon assembleRelease --stacktrace
+
+      - name: Upload test & lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-and-lint-reports
+          path: |
+            app/build/reports/tests/
+            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-debug.txt
+            app/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload APKs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload Gradle wrapper (for committing to repo)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-wrapper
+          path: |
+            gradlew
+            gradlew.bat
+            gradle/wrapper/gradle-wrapper.jar
+            gradle/wrapper/gradle-wrapper.properties
+          if-no-files-found: ignore
+          retention-days: 7
