@@ -1,5 +1,6 @@
 package de.posentracker.app.camera
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.hardware.camera2.CaptureRequest
 import android.util.Size
@@ -34,6 +35,11 @@ enum class AnalysisResolution(val size: Size) {
  *   (If a future RGB detector needs tensors, switch to RGBA_8888 and let
  *   CameraX do the hardware-accelerated conversion — never convert in Kotlin.)
  */
+// Kotlin @OptIn(ExperimentalCamera2Interop::class) is present at every use
+// site below (required by the compiler); AGP 8.5's lint experimental-API
+// checker does not recognize Kotlin @OptIn for this Java-defined opt-in API,
+// hence the targeted suppression for this file's internal usage only.
+@SuppressLint("UnsafeOptInUsageError")
 class CameraPipelineManager(
     private val context: Context,
     private val cameraProvider: ProcessCameraProvider,
