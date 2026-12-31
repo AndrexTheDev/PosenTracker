@@ -63,7 +63,7 @@ class WeatherRepositoryTest {
             .setBody(body)
 
     @Test
-    fun `forecast is fetched once and then served from cache`() = runBlocking {
+    fun forecastIsFetchedOnceAndThenServedFromCache() = runBlocking {
         server.enqueue(jsonResponse(200))
         val repository = repository()
 
@@ -83,7 +83,7 @@ class WeatherRepositoryTest {
     }
 
     @Test
-    fun `http 429 is retried and then succeeds`() = runBlocking {
+    fun http429IsRetriedAndThenSucceeds() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", "0"))
         server.enqueue(jsonResponse(200))
 
@@ -94,7 +94,7 @@ class WeatherRepositoryTest {
     }
 
     @Test
-    fun `http 500 fails fast and writes no cache entry`() = runBlocking {
+    fun http500FailsFastAndWritesNoCacheEntry() = runBlocking {
         server.enqueue(jsonResponse(500, "boom"))
 
         val result = repository().getForecast(52.52, 13.405)
@@ -105,7 +105,7 @@ class WeatherRepositoryTest {
     }
 
     @Test
-    fun `bite score heuristic maps pressure trend and wind`() {
+    fun biteScoreHeuristicMapsPressureTrendAndWind() {
         assertEquals(5, BiteScore.heuristic(null, null, null))
         assertEquals(7, BiteScore.heuristic(1025f, null, 2f)) // high pressure
         assertEquals(8, BiteScore.heuristic(1025f, 2f, 0f)) // rising pressure
@@ -115,7 +115,7 @@ class WeatherRepositoryTest {
     }
 
     @Test
-    fun `weatherapi direct url carries coords and key in dev mode` {
+    fun weatherApiDirectUrlCarriesCoordsAndKeyInDevMode {
         val url = WeatherApiComProvider().buildUrl(52.52, 13.405, "KEY123")
         assertTrue(url.startsWith("https://api.weatherapi.com/v1/forecast.json?"))
         assertTrue(url.contains("key=KEY123"))
