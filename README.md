@@ -20,9 +20,8 @@ per Smartphone-Kamera** — mit Echtzeit-Bissalarmen, lokalem Fangbuch,
   Gewässeraufnahmen — ohne Videokopien, vollständig offline.
 - **Offline-First:** Fangbuch + Wetter-Cache lokal (Room), kein Account,
   keine Cloud. Spots bleiben privat.
-- **Kommerziell lizenzsicher:** nur Apache-2.0-Komponenten
-  (kein Ultralytics/AGPL), Wetter-APIs mit kommerziellem Free-Tier
-  (WeatherAPI.com / OpenWeatherMap) über eigenen Server-Proxy.
+- **Lizenzsicher:** nur Apache-2.0-Komponenten (kein Ultralytics/AGPL);
+  Wetter-API-Keys bleiben außerhalb der APK (eigener Server-Proxy).
 
 ## Bauen
 
@@ -35,6 +34,10 @@ Voraussetzungen: JDK 17, Android SDK (compileSdk 35).
 ./gradlew connectedDebugAndroidTest           # Instrumented Smoke-Test (Emulator/Gerät)
 ```
 
+Die App wird **nicht** im Play Store veröffentlicht — Verteilung als
+signierte APK (GitHub Releases per Tag `v*` oder lokal gebaut;
+Details: `docs/RELEASE.md`).
+
 Der Gradle-Wrapper (8.7) ist im Repo eingecheckt. Die GitHub-Actions-Pipeline
 (`.github/workflows/android-ci.yml`) führt dieselben Schritte auf einem
 GitHub-Runner mit JDK 17 + Android SDK 35 aus (Unit-Tests, Lint, Debug- und
@@ -46,13 +49,12 @@ Oder Projekt in Android Studio öffnen (AGP 8.5.2).
 
 - [Architektur](docs/ARCHITECTURE.md) — Pipeline, Tracking, FGS, Thermal, Audio
 - [Lizenz-BOM](docs/LICENSE-BOM.md) — Apache-2.0-Stack, AGPL-Ausschlüsse, Wetter-Lizenzen
-- [Play-Store-Checkliste](docs/PLAY-STORE-CHECKLIST.md) — FGS-Deklaration, Data Safety, Attribution
-- [Datenschutzerklärung](docs/PRIVACY-POLICY.md) — lokal-first Datenverarbeitung (Entwurf für GitHub Pages)
+- [Release & Verteilung](docs/RELEASE.md) — APK-Signierung, GitHub-Releases, FGS-/Datenschutz-Übersicht
+- [Datenschutzerklärung](docs/PRIVACY-POLICY.md) — lokal-first Datenverarbeitung (Transparenz)
 - [Wetter-Proxy-Spezifikation](docs/WEATHER-PROXY.md) — Endpunkt-Vertrag für den eigenen Server-Proxy
 - [Wetter-Proxy (Server)](server/weather-proxy/README.md) — Referenzimplementierung (Python-stdlib, mit Tests)
-- [Demo-Video-Drehbuch](docs/DEMO-VIDEO-SCRIPT.md) — Shot-Liste für die FGS-Deklaration
 - [Geräte-QA-Protokoll](docs/QA-DEVICE-TESTS.md) — Thermal-Soak, FPS und FGS-Verhalten auf echter Hardware
-- [Release-Keystore-Skript](scripts/create-upload-keystore.sh) — Upload-Key lokal erzeugen (niemals committen)
+- [Release-Keystore-Skript](scripts/create-release-keystore.sh) — Signaturschlüssel lokal erzeugen (niemals committen)
 
 ## Ehrliches Erwartungsmanagement
 

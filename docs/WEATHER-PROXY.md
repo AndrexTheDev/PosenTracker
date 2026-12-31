@@ -52,8 +52,8 @@ mit exponentiellem Backoff (max. 3 Versuche).
 ## Anmerkung: Geräte-Authentifizierung (später)
 
 Für einen späteren Ausbau ist ein zusätzlicher Header wie
-`X-App-Key: <shared secret>` oder eine Firebase-App-Check-/Play-Integrity-
-Bindung vorgesehen. Der Client-Code (`fetchOnce`) ist der einzige Ort, der
+`X-App-Key: <shared secret>` oder eine Geräte-Attestierung
+(App-Check) vorgesehen. Der Client-Code (`fetchOnce`) ist der einzige Ort, der
 angepasst werden muss; der Endpunkt-Vertrag oben bleibt kompatibel.
 
 ## Referenzimplementierung

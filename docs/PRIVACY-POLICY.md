@@ -1,8 +1,8 @@
 # Datenschutzerklärung – PosenTracker
 
-_Entwurf zur Veröffentlichung (z. B. per GitHub Pages aus diesem Repository).
-Vor der Veröffentlichung Platzhalter ausfüllen und durch eine Rechtsprüfung
-ersetzen lassen. Stand: 31.12.2026._
+_Transparenz-Information zur App (Verteilung als APK, kein Store-Listing).
+Vor einer öffentlichen Weitergabe der APK Platzhalter ausfüllen und durch
+eine Rechtsprüfung ersetzen lassen. Stand: 31.12.2026._
 
 PosenTracker ist eine lokale Angel-App zur optischen Überwachung von
 Angelposen per Smartphone-Kamera. Die App ist **offline-first**: Es gibt

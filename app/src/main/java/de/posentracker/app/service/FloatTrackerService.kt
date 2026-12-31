@@ -43,7 +43,7 @@ import org.json.JSONArray
 /**
  * Camera foreground service (Android 14-17 compliant).
  *
- * Compliance checklist (see docs/PLAY-STORE-CHECKLIST.md):
+ * Android 14+ FGS requirements (see docs/RELEASE.md):
  * - Manifest declares android:foregroundServiceType="camera" plus
  *   FOREGROUND_SERVICE / FOREGROUND_SERVICE_CAMERA permissions.
  * - Started ONLY from a visible Activity via direct user interaction

@@ -6,7 +6,7 @@
 
     <!-- Foreground service (camera type) — Android 14+ (API 34) requirements:
          FOREGROUND_SERVICE + FOREGROUND_SERVICE_CAMERA + android:foregroundServiceType="camera"
-         on the <service> element below. See docs/PLAY-STORE-CHECKLIST.md. -->
+         on the <service> element below. See docs/RELEASE.md. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
 

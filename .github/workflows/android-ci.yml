@@ -2,7 +2,7 @@
 # Systematic validation stages (verify job):
 #   1. JVM unit tests            (testDebugUnitTest)
 #   2. Android Lint + Debug APK  (lintDebug lintRelease assembleDebug)
-#   3. Release build + AAB       (assembleRelease bundleRelease, R8/shrink;
+#   3. Release APK               (assembleRelease, R8/shrink;
 #                                  signed iff ANDROID_KEYSTORE_* secrets exist)
 #   4. APK manifest check        (aapt2: camera FGS type + core permissions)
 # Plus a parallel instrumented smoke test on an API-35 emulator.
@@ -121,12 +121,12 @@ jobs:
           echo "ANDROID_KEY_PASSWORD=${KS_KEYPASS:-$KS_PASS}" >> "$GITHUB_ENV"
           echo "Release signing configured from CI secrets."
 
-      - name: Stage 3 - assembleRelease + bundleRelease (R8, AAB)
+      - name: Stage 3 - assembleRelease (R8, release APK)
         id: s3
         continue-on-error: true
         run: |
           set -o pipefail
-          ./gradlew --no-daemon assembleRelease bundleRelease --stacktrace 2>&1 | tee ci-stage3.log
+          ./gradlew --no-daemon assembleRelease --stacktrace 2>&1 | tee ci-stage3.log
 
       - name: Publish failure diagnostics (annotations + job summary)
         if: always() && (steps.s1.outcome == 'failure' || steps.s2.outcome == 'failure' || steps.s3.outcome == 'failure')
@@ -248,15 +248,6 @@ jobs:
           path: |
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Upload release bundle (AAB)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: aab-jdk${{ matrix.java }}
-          path: app/build/outputs/bundle/release/*.aab
           if-no-files-found: ignore
           retention-days: 14
 
