@@ -49,6 +49,10 @@ Oder Projekt in Android Studio öffnen (AGP 8.5.2).
 - [Play-Store-Checkliste](docs/PLAY-STORE-CHECKLIST.md) — FGS-Deklaration, Data Safety, Attribution
 - [Datenschutzerklärung](docs/PRIVACY-POLICY.md) — lokal-first Datenverarbeitung (Entwurf für GitHub Pages)
 - [Wetter-Proxy-Spezifikation](docs/WEATHER-PROXY.md) — Endpunkt-Vertrag für den eigenen Server-Proxy
+- [Wetter-Proxy (Server)](server/weather-proxy/README.md) — Referenzimplementierung (Python-stdlib, mit Tests)
+- [Demo-Video-Drehbuch](docs/DEMO-VIDEO-SCRIPT.md) — Shot-Liste für die FGS-Deklaration
+- [Geräte-QA-Protokoll](docs/QA-DEVICE-TESTS.md) — Thermal-Soak, FPS und FGS-Verhalten auf echter Hardware
+- [Release-Keystore-Skript](scripts/create-upload-keystore.sh) — Upload-Key lokal erzeugen (niemals committen)
 
 ## Ehrliches Erwartungsmanagement
 

@@ -20,7 +20,8 @@ Für `camera` in der Play Console hinterlegen (fertige Texte):
   protection mode)."
 - **Use Case:** In den vordefinierten Play-Use-Cases den Kamera-/Live-
   Überwachungs-Fall wählen, der zur Beschreibung oben passt.
-- **Demo-Video (Pflicht-Link):** Drehbuch (60–90 s, echtes Gerät):
+- **Demo-Video (Pflicht-Link):** Drehbuch (60–90 s, echtes Gerät;
+  vollständiges Shot-Drehbuch: `docs/DEMO-VIDEO-SCRIPT.md`):
   1. App öffnen → Zweck der Kamera im Onboarding, Berechtigung erteilen.
   2. Pose im Bild antippen (Kalibrierung mit Lupe), Tracking starten →
      Vordergrund-Benachrichtigung erscheint.
@@ -84,7 +85,8 @@ App-Verhalten (ehrlich, deckt sich mit `docs/PRIVACY-POLICY.md`):
 - [x] Client-seitig: Keys **nie** in der APK (nur Proxy; Direkt-Key nur Dev)
 - [x] 429-Backoff + 30-min-Room-Cache per JVM-Test verifiziert
       (`WeatherRepositoryTest`, MockWebServer)
-- [ ] 🌐 Eigenen Server-Proxy betreiben (Vertrag: `docs/WEATHER-PROXY.md`):
+- [ ] 🌐 Referenz-Proxy deployen (Code bereit unter `server/weather-proxy/`,
+     Vertrag: `docs/WEATHER-PROXY.md`):
       Rate-Limit, Upstream-Cache, Schlüssel nur serverseitig, HTTPS,
       Koordinaten nicht dauerhaft loggen
 - [ ] 🌐 Provider-Tarif final bestätigen (WeatherAPI.com Free mit
@@ -98,7 +100,8 @@ App-Verhalten (ehrlich, deckt sich mit `docs/PRIVACY-POLICY.md`):
       `bundleRelease` (AAB) auf JDK 17 **und** 21
 - [x] Signing nur über Umgebungsvariablen (keine Secrets im Repo);
       ohne Keystore bleibt der Build unsigniert (CI-Artefakt)
-- [ ] 🌐 Upload-Keystore erzeugen und als CI-Secrets hinterlegen:
+- [ ] 🌐 Upload-Keystore erzeugen (Skript `scripts/create-upload-keystore.sh`,
+     nur lokal ausführen — Keystore niemals committen!) und als CI-Secrets hinterlegen:
       `ANDROID_KEYSTORE_BASE64` (Base64 des Keystores),
       `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (Default `upload`),
       `ANDROID_KEY_PASSWORD`
@@ -120,15 +123,18 @@ App-Verhalten (ehrlich, deckt sich mit `docs/PRIVACY-POLICY.md`):
       verpasste Alarme verursachen; Score = Bewegungsmuster-Hinweis)
 - [ ] Mittelklasse-Gerätetests: 20–24 fps Analyse über 60+ Min.,
       Thermal-Stufen in der Sonne, Teleobjektiv-Sperre vs. Auto-Fallback
+      (Protokoll: `docs/QA-DEVICE-TESTS.md`)
 - [ ] „Mit Video testen" mit eigenen Gewässeraufnahmen (verschiedene
       Wellengänge/Lichtverhältnisse) gegenprüfen
 - [x] Lizenz-Audit gepflegt: `docs/LICENSE-BOM.md` (Apache-2.0-Stack,
       keine AGPL-Komponenten, Wetter-Lizenzen getrennt dokumentiert)
 
-## 7. Offene Produktlücke (vor oder kurz nach Launch schließen)
+## 7. Wetter-UI (erledigt)
 
-- [ ] WetterRepository ist implementiert + getestet, aber noch **nicht**
-      in der UI verdrahtet (kein Aufruf von `getForecast` aus Screens —
-      Standort-Abfrage + Prognose-/Biss-Score-Karte auf dem
-      Live-Bildschirm fehlen). Privacy-Policy beschreibt das Verhalten
-      bereits konditional („wenn du die Prognose nutzt").
+- [x] `getForecast` ist in der UI verdrahtet: Wetter-/Biss-Score-Karte auf
+      dem Live-Bildschirm (Auto-Laden beim Öffnen + „Aktualisieren"-Button),
+      Standort via `DeviceLocation.lastKnown` (Room-Cache-Fallback offline,
+      sauberer Zustand ohne Berechtigung/Fix), Repository-Factory
+      `PosenTrackerApp.weatherRepository(settings)` (Provider/Proxy/Key aus
+      den Einstellungen). Privacy-Policy beschreibt das Verhalten weiterhin
+      zutreffend („wenn du die Prognose nutzt").
