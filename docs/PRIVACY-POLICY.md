@@ -14,8 +14,10 @@ der Nutzerdaten.
 - Kamerabilder werden **ausschließlich live auf dem Gerät** ausgewertet
   (Pose-Verfolgung, Bissalarm), um die Warnung in Echtzeit auslösen zu können.
 - Es werden **keine Fotos oder Videos der Kamera gespeichert oder übertragen**.
-  Optional kurze Ereignis-Clips sind als Funktion vorgesehen, aktuell nicht
-  aktiviert.
+- **Ereignis-Clips (optional, nur wenn aktiviert):** Kurze MP4-Clips um
+  erkannte Biss-Events (ohne Tonspur), lokal auf dem Gerät im Videos-Ordner
+  „PosenTracker". Sie werden nicht übertragen und nach 7 Tagen automatisch
+  gelöscht. Standardmäßig deaktiviert (Einstellungen).
 - Im „Mit Video testen"-Modus liest die App eine vom Nutzer ausgewählte
   Videodatei lokal aus. Es werden **keine Kopien der Datei** angelegt und
   nichts davon übertragen.

@@ -71,6 +71,21 @@ und Fangbuch funktionieren ohne Internet und ohne Account.
   `QUICK_DIP` / `LIFT` / `SINK_DISAPPEAR` / `LOST_TRACK`, Cooldown.
   Rein Kotlin, unit-testbar (`app/src/test`).
 
+## Ereignis-Clips (optional)
+
+Mit der Einstellung `eventClipsEnabled` (Standard aus) zeichnet der
+`EventClipRecorder` fortlaufend 5-s-Segmente (SD, ohne Tonspur) in den
+app-internen Cache und hält die letzten 2 Segmente als Pre-Roll bereit.
+Bei Dip/Lift/Versunken wird das laufende Segment sofort finalisiert,
+3 s Post-Event aufgezeichnet und das Bundle (pre/event/post) nach
+`Movies/PosenTracker` (MediaStore) veröffentlicht; interne Kopien
+werden dann gelöscht, sonst nach 7 Tagen bereinigt. Bei Thermal
+≥ MODERATE pausiert die Aufzeichnung (`ThermalPolicy.pauseClips`).
+Dateinamen-/Ablagelogik ist pur in `EventClipFiles` gekapselt
+(JVM-getestet); die Pipeline bindet den `VideoCapture`-Use-Case nur bei
+aktivierter Einstellung und meldet Wechsel über
+`onVideoCaptureChanged` an den Service.
+
 ## Android 14-17 Betriebssicherheit
 
 - **FGS `camera`:** Start nur aus sichtbarer Activity; Benachrichtigung

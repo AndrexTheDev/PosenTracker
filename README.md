@@ -14,6 +14,8 @@ per Smartphone-Kamera** — mit Echtzeit-Bissalarmen, lokalem Fangbuch,
   Tracking verloren) mit Empfindlichkeits-Presets.
 - **Low-Latency-Alarme:** SoundPool + TTS („Dip“, „Lift“, „Pose weg“) +
   Vibration, geroutet über den Alarm-Kanal.
+- **Optionale Ereignis-Clips:** kurze lokale MP4-Clips um Biss-Events
+  (opt-in, ohne Ton, Auto-Löschung nach 7 Tagen; pausiert bei Hitze).
 - **Android 14-17-sicher:** Camera-Foreground-Service (5-s-Compliance),
   Thermal-Management via PowerManager/ADPF mit Stufen-Drosselung.
 - **„Mit Video testen“:** dieselbe Tracking-Logik auf lokalen
