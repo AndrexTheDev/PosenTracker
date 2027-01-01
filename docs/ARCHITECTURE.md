@@ -57,7 +57,8 @@ und Fangbuch funktionieren ohne Internet und ohne Account.
 ## Tracking & Biss-Erkennung
 
 - **Tracker:** `TemplateKalmanTracker` (NCC-Template-Matching +
-  Alpha-Beta-Motion-Modell mit Bewegungsgrenzen). Swap-in:
+  Alpha-Beta-Motion-Modell mit Bewegungsgrenzen; Flat-Template-SSD-
+  Fallback für einfarbige Posen ohne Template-Varianz). Swap-in:
   OpenCV-`TrackerVit`/`TrackerNano` (Apache-2.0, ONNX) hinter dem
   `FloatTracker`-Interface implementieren — die restliche Pipeline
   (Analyzer, Processor, UI) bleibt unverändert.
@@ -74,28 +75,35 @@ und Fangbuch funktionieren ohne Internet und ohne Account.
 
 - **FGS `camera`:** Start nur aus sichtbarer Activity; Benachrichtigung
   vorab gebaut; `startForeground()` ohne I/O (5-s-Limit).
-- **Thermal:** `OnThermalStatusChangedListener` + ADPF-Headroom
+- **Thermal:** `PowerManager.OnThermalStatusChangedListener` + ADPF-Headroom
   (max. 1×/10 s, ein Thread). Stufen: LIGHT (0,85) → Hinweis/Overlays
   reduzieren; MODERATE (0,95) → FPS/Auflösung drosseln, Clips pausieren;
   SEVERE (>1,0) → Schutzmodus.
 
 ## Audio
 
-SoundPool mit synthetisierten PCM-Pings (< 1 MB/Clip), `USAGE_ALARM`,
+SoundPool mit zur Laufzeit synthetisierten WAV-Pings (< 1 MB/Clip), `USAGE_ALARM`,
 `OnLoadCompleteListener` abgewartet; TTS (DE); Vibration.
 Ausbau-Pfad: AudioTrack (FastMixer) / AAudio (MMAP, API 27+).
 
 ## Daten
 
 Room: `sessions`, `float_calibrations`, `bite_events` (inkl. Trace-JSON
-+ Nutzer-Outcome), `catch_log`, `weather_cache`. Export als CSV/Backup
-über die DAO-Schicht erweiterbar.
++ Nutzer-Outcome), `catch_log`, `weather_cache`. Fangbuch-Export als CSV
+(RFC 4180) via SAF (`data/catchlog/CatchLogCsv`, Button im Fangbuch).
+Android-Backup: Cloud-Backup für Datenbank/Datastore per
+Data-Extraction-Rules ausgeschlossen (Gerät-zu-Gerät-Transfer erlaubt).
 
 ## Wetter
 
 `WeatherRepository`: WeatherAPI.com / OpenWeatherMap über eigenen
 Server-Proxy (Keys nie in der APK), 30-min-Cache (offline am Wasser),
 Batch + exponentieller 429-Backoff. Biss-Score = transparente Heuristik.
+UI-Verdrahtung: Wetter-/Biss-Score-Karte im Live-Screen (Auto-Laden +
+Aktualisieren-Button), Standort via `DeviceLocation.lastKnown`
+(Room-Cache-Fallback offline), Repository-Factory
+`PosenTrackerApp.weatherRepository(settings)`. Referenz-Proxy:
+`server/weather-proxy/` (Python-stdlib, Vertrag: `docs/WEATHER-PROXY.md`).
 
 ## Bauen
 
@@ -108,7 +116,12 @@ Batch + exponentieller 429-Backoff. Biss-Score = transparente Heuristik.
 
 Der Gradle-Wrapper (8.7, `gradle/wrapper/gradle-wrapper.jar`) ist eingecheckt.
 GitHub Actions (`.github/workflows/android-ci.yml`) validiert jeden Push auf
-einem Runner mit JDK 17 + Android SDK 35: JVM-Unit-Tests, Lint, Debug-/
-Release-Build (R8) und ein instrumentierter Emulator-Smoke-Test (API 35).
+einem Runner mit Android SDK 35: JVM-Unit-Tests (33) auf JDK 17 **und** 21,
+Lint (debug+release), Debug-/Release-APK (R8), APK-Manifest-Check
+(`foregroundServiceType="camera"` + Kern-Permissions) und ein
+instrumentierter Emulator-Smoke-Test (API 35). Eigene Workflows:
+`weather-proxy-ci.yml` (8 Python-Tests bei `server/**`-Änderungen) und
+`release.yml` (signierte APK per Versionstag `v*` als GitHub-Release;
+Details: `docs/RELEASE.md`).
 
 Oder in Android Studio öffnen (AGP 8.5.2, JDK 17, compileSdk 35).
