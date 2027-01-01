@@ -88,6 +88,20 @@ echte Hardware (Mittelklasse-Gerät, Android 14+ empfohlen, plus ein
 - [ ] Deaktivieren + Neustart: keine weitere Aufzeichnung;
       8 Tage alte Clips sind automatisch gelöscht
 
+## I. Datensatz-Export (Phase 2, Video-Test)
+
+- [ ] Video-Test: Analyse mit Kalibrierung laufen lassen, danach
+      „Als Datensatz exportieren (Frames + Labels)“ tippen → Fortschritt,
+      danach Zähler (Frames/mit Label/Hintergrund) + Zielpfad sichtbar
+- [ ] Per USB/Dateimanager prüfen:
+      `Android/data/de.posentracker.app/files/float-dataset/<Session>/`
+      enthält `img_*.jpg` + `img_*.txt` (Paare), `session.json`;
+      Stichprobe: Label-Boxen plausibel auf der Pose, leere `.txt` nur
+      bei Frames ohne sichtbare Pose
+- [ ] Session-Ordner nach `ml/float-detector/data/raw/<session>/`
+      kopieren und `prepare_dataset.py` laufen lassen → 0 Validierungsfehler
+      (außer ggf. erwartbaren leeren Labels zum Gegenprüfen in CVAT)
+
 ## Ergebnis dokumentieren
 
 Pro Lauf: Gerät/Android-Version, Datum, Wetter/Wind, alle Checkboxen +

@@ -43,6 +43,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.posentracker.app.tracking.BiteSignal
 import de.posentracker.app.tracking.SensitivityPreset
+import de.posentracker.app.video.DatasetLabels
 import de.posentracker.app.video.VideoCalibration
 import de.posentracker.app.video.VideoTestAnalyzer
 import de.posentracker.app.video.VideoTestResult
@@ -50,6 +51,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import java.io.File
 
 class VideoTestViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -69,6 +71,15 @@ class VideoTestViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val _preset = MutableStateFlow(SensitivityPreset.CALM)
     val preset: StateFlow<SensitivityPreset> = _preset
+
+    private val _exporting = MutableStateFlow(false)
+    val exporting: StateFlow<Boolean> = _exporting
+
+    private val _exportInfo = MutableStateFlow<String?>(null)
+    val exportInfo: StateFlow<String?> = _exportInfo
+
+    private var lastCalibration: VideoCalibration? = null
+    private var lastUri: Uri? = null
 
     fun setPreset(preset: SensitivityPreset) {
         _preset.value = preset
@@ -91,6 +102,9 @@ class VideoTestViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun run(uri: Uri, calibration: VideoCalibration) {
+        lastUri = uri
+        lastCalibration = calibration
+        _exportInfo.value = null
         viewModelScope.launch {
             _running.value = true
             _result.value = null
@@ -99,6 +113,38 @@ class VideoTestViewModel(application: Application) : AndroidViewModel(applicatio
                 _progress.value = p
             }
             _running.value = false
+        }
+    }
+
+    /**
+     * Dataset bootstrap export (Phase 2): re-runs the analysis and writes
+     * sampled frames + YOLO labels (class 0) into a new session directory
+     * under externalFilesDir/float-dataset — ready for CVAT review and
+     * `ml/float-detector/prepare_dataset.py`.
+     */
+    fun exportDataset() {
+        val cal = lastCalibration ?: return
+        val uri = lastUri ?: return
+        viewModelScope.launch {
+            _exporting.value = true
+            _exportInfo.value = null
+            val app = getApplication<Application>()
+            val base = app.getExternalFilesDir("float-dataset") ?: app.filesDir
+            val session = File(base, DatasetLabels.sessionDirName(System.currentTimeMillis()))
+            session.mkdirs()
+            val res = analyzer.analyze(
+                uri = uri,
+                calibration = cal,
+                preset = _preset.value,
+                exportDir = session,
+            ) { p ->
+                _progress.value = p
+            }
+            _exportInfo.value =
+                "Exportiert: ${res.exportedFrames} Frames " +
+                "(${res.labeledFrames} mit Label, ${res.backgroundFrames} Hintergrund) → " +
+                session.absolutePath
+            _exporting.value = false
         }
     }
 }
@@ -115,6 +161,8 @@ fun VideoTestScreen(viewModel: VideoTestViewModel = viewModel()) {
     val result by viewModel.result.collectAsState()
     val progress by viewModel.progress.collectAsState()
     val running by viewModel.running.collectAsState()
+    val exporting by viewModel.exporting.collectAsState()
+    val exportInfo by viewModel.exportInfo.collectAsState()
     val preset by viewModel.preset.collectAsState()
 
     val picker = rememberLauncherForActivityResult(
@@ -133,7 +181,7 @@ fun VideoTestScreen(viewModel: VideoTestViewModel = viewModel()) {
         Text("Mit Video testen", style = MaterialTheme.typography.headlineSmall)
         Text(
             "Lokale Analyse eigener Gewässeraufnahmen mit derselben Tracking-Logik. " +
-                "Es werden keine Videokopien gespeichert.",
+                "Es werden keine Videokopien gespeichert — nur der optionale Export schreibt Frames + Labels.",
             style = MaterialTheme.typography.bodyMedium,
         )
         Button(
@@ -196,7 +244,7 @@ fun VideoTestScreen(viewModel: VideoTestViewModel = viewModel()) {
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Analyse starten") }
 
-        if (running) {
+        if (running || exporting) {
             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
         }
 
@@ -241,6 +289,26 @@ fun VideoTestScreen(viewModel: VideoTestViewModel = viewModel()) {
                 }
             }
             res.events.forEach { event -> VideoEventRow(event) }
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = { viewModel.exportDataset() },
+                enabled = !running && !exporting,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Als Datensatz exportieren (Frames + Labels)") }
+            Text(
+                "Erneute Analyse; schreibt JPG-Frames (alle ≈0,33 s) + YOLO-Labels " +
+                    "(Klasse 0) aus dem Tracking nach " +
+                    "Android/data/de.posentracker.app/files/float-dataset/<Session>. " +
+                    "Nicht gefundene Frames erhalten ein leeres Label (Hintergrund) — " +
+                    "vor dem Training in CVAT gegenprüfen.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+
+        val exp = exportInfo
+        if (exp != null) {
+            Spacer(Modifier.height(8.dp))
+            Text(exp, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

@@ -48,6 +48,14 @@ sammeln — Vielfalt schlägt Masse:
 - Aufnahme als Video (Video-Test-Modus der App nutzen), Frames mit
   `ffmpeg -vf fps=3` extrahieren, nahezu identische Frames verwerfen
   (zeitlicher Abstand statt Einzelbilder-Serien).
+- **In-App-Bootstrap (empfohlen für v1):** Im Video-Test der App nach
+  der Analyse „Als Datensatz exportieren“ tippen. Die App schreibt eine
+  neue Session (`Android/data/de.posentracker.app/files/float-dataset/`)
+  mit JPG-Frames (alle ≈ 0,33 s) + YOLO-Labels exakt im `raw/`-Format
+  dieses Playbooks — die Boxen stammen vom Tracker und sind in CVAT zu
+  prüfen/korrigieren (nicht-gefundene Frames haben ein leeres Label =
+  Hintergrund-Kandidat, ebenfalls gegenprüfen!). `session.json` je
+  Session dokumentiert Backend/Preset/Kalibrierung für die Provenienz.
 - **Zielgrößen v1:** ≥ 1.500 Bilder gesamt, ≥ 3 Sessions auch in
   val/test (Split passiert per Session, s. §5), mehrere hundert
   positive Instanzen im Train-Split, dazu großzügig Hintergrund-Frames.

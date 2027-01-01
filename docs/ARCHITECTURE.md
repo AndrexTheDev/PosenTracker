@@ -149,7 +149,7 @@ OpenCV 4.12.0 + NanoTrack-v2 als optionales Backend hinter
 
 Der Gradle-Wrapper (8.7, `gradle/wrapper/gradle-wrapper.jar`) ist eingecheckt.
 GitHub Actions (`.github/workflows/android-ci.yml`) validiert jeden Push auf
-einem Runner mit Android SDK 35: JVM-Unit-Tests (41) auf JDK 17 **und** 21,
+einem Runner mit Android SDK 35: JVM-Unit-Tests (47) auf JDK 17 **und** 21,
 Lint (debug+release), Debug-/Release-APK (R8), APK-Manifest-Check
 (`foregroundServiceType="camera"` + Kern-Permissions), 16-KB-ELF-Gate
 (`scripts/check_elf_alignment.py`: alle nativen Libs auf 16-KB-Seiten
