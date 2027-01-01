@@ -1,0 +1,339 @@
+# PosenTracker CI — executed on GitHub-hosted runners (JDK 17+21, Android SDK 35).
+# Systematic validation stages (verify job):
+#   1. JVM unit tests            (testDebugUnitTest)
+#   2. Android Lint + Debug APK  (lintDebug lintRelease assembleDebug)
+#   3. Release APK               (assembleRelease, R8/shrink;
+#                                  signed iff ANDROID_KEYSTORE_* secrets exist)
+#   4. APK manifest check        (aapt2: camera FGS type + core permissions)
+# Plus a parallel instrumented smoke test on an API-35 emulator.
+# The committed Gradle wrapper (8.7) is used; it is only bootstrapped when missing.
+#
+# Diagnostics: each stage tees its output to a log file. On failure a
+# dedicated step republishes error lines as workflow annotations (::error::),
+# so failures are visible via the GitHub API (check-runs annotations) even
+# when raw log downloads are unavailable. Stages use continue-on-error so a
+# single run surfaces as much information as possible; a final gate step
+# fails the job if any stage failed.
+
+name: Android CI
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Unit tests, Lint, Debug+Release build (JDK ${{ matrix.java }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ["17", "21"]
+
+    env:
+      GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.parallel=true"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ matrix.java }}
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - name: Set up Gradle 8.7 (with cache)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Locate Android SDK and install packages (platform 35, build-tools 35.0.0)
+        run: |
+          echo "ANDROID_HOME (image) = ${ANDROID_HOME:-unset}"
+          if [ -z "${ANDROID_HOME:-}" ] || [ ! -d "${ANDROID_HOME:-}" ]; then
+            for cand in /usr/local/lib/android/sdk "$HOME/Android/Sdk" /opt/android-sdk; do
+              if [ -d "$cand" ]; then export ANDROID_HOME="$cand"; break; fi
+            done
+          fi
+          echo "ANDROID_HOME (resolved) = ${ANDROID_HOME:-unset}"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/cmdline-tools/bin:$ANDROID_HOME/platform-tools:$PATH"
+          which sdkmanager || { echo "::error::sdkmanager not found under $ANDROID_HOME"; ls "$ANDROID_HOME" || true; exit 1; }
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          sdkmanager --list_installed | grep -E "platforms;android-35|build-tools;35\.0\.0" \
+            || { echo "::error::Expected SDK packages missing:"; sdkmanager --list_installed; exit 1; }
+
+      - name: Bootstrap Gradle wrapper if missing
+        run: |
+          if [ ! -f gradlew ]; then
+            echo "gradlew missing - generating wrapper (Gradle 8.7)"
+            gradle wrapper --gradle-version 8.7 --distribution-type bin
+          else
+            echo "gradlew present - using committed wrapper"
+          fi
+          chmod +x gradlew
+          ./gradlew --version
+
+      - name: Stage 1 - JVM unit tests
+        id: s1
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon testDebugUnitTest --stacktrace 2>&1 | tee ci-stage1.log
+
+      - name: Stage 2 - Lint (debug+release) + assembleDebug
+        id: s2
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon lintDebug lintRelease assembleDebug --stacktrace 2>&1 | tee ci-stage2.log
+
+      - name: Configure release signing (only if keystore secret present)
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KS_KEYPASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ]; then
+            echo "No ANDROID_KEYSTORE_BASE64 secret configured - release build stays unsigned."
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/signing"
+          printf '%s' "$KS_B64" | base64 --decode > "$RUNNER_TEMP/signing/upload.keystore"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/signing/upload.keystore" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_ALIAS=${KS_ALIAS:-upload}" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_PASSWORD=${KS_KEYPASS:-$KS_PASS}" >> "$GITHUB_ENV"
+          echo "Release signing configured from CI secrets."
+
+      - name: Stage 3 - assembleRelease (R8, release APK)
+        id: s3
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon assembleRelease --stacktrace 2>&1 | tee ci-stage3.log
+
+      - name: Publish failure diagnostics (annotations + job summary)
+        if: always() && (steps.s1.outcome == 'failure' || steps.s2.outcome == 'failure' || steps.s3.outcome == 'failure')
+        run: |
+          {
+            echo "## ❌ CI stage failure diagnostics"
+            echo ""
+            echo "Stage outcomes: s1=${{ steps.s1.outcome }} s2=${{ steps.s2.outcome }} s3=${{ steps.s3.outcome }}"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+          for f in ci-stage1.log ci-stage2.log ci-stage3.log; do
+            [ -f "$f" ] || continue
+            echo "### $f — error lines" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            grep -E "^(e:|w:)|error:|FAILED|What went wrong|Execution failed|Could not|AssertionError|expected:|lint.*(Error|error)|Error:" "$f" \
+              | head -120 >> "$GITHUB_STEP_SUMMARY" || true
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            echo "### $f — last 80 lines" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 80 "$f" >> "$GITHUB_STEP_SUMMARY" || true
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            # Same error lines as workflow annotations (retrievable via API)
+            grep -E "^(e:)|error:|FAILED|What went wrong|Execution failed|AssertionError|Error:" "$f" \
+              | head -60 \
+              | while IFS= read -r line; do
+                  printf '::error::%s\n' "$(printf '%s' "$line" | sed 's/%/%25/g')"
+                done || true
+          done
+          for f in app/build/reports/lint-results-debug.txt app/build/reports/lint-results-release.txt; do
+            [ -f "$f" ] || continue
+            echo "### $f — Error lines" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            grep -E "Error:" "$f" | head -120 >> "$GITHUB_STEP_SUMMARY" || true
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            grep -E "Error:" "$f" | head -60 \
+              | while IFS= read -r line; do
+                  printf '::error::%s\n' "$(printf '%s' "$line" | sed 's/%/%25/g')"
+                done || true
+          done
+
+      - name: Verify APK manifest (camera FGS type + core permissions)
+        if: always()
+        run: |
+          APK=$(ls app/build/outputs/apk/debug/*.apk 2>/dev/null | head -n1 || true)
+          if [ -z "$APK" ]; then
+            echo "::warning::Debug APK fehlt - Manifest-Check uebersprungen (Gate entscheidet ueber den Job-Status)."
+            exit 0
+          fi
+          AAPT2="$ANDROID_HOME/build-tools/35.0.0/aapt2"
+          if [ ! -x "$AAPT2" ]; then
+            echo "::error::aapt2 nicht gefunden unter $AAPT2"
+            exit 1
+          fi
+          echo "Pruefe $APK mit $AAPT2"
+          fail=0
+          check_perm() {
+            if "$AAPT2" dump permissions "$APK" | grep -q "name='android.permission.$1'"; then
+              echo "OK permission $1"
+            else
+              echo "::error::APK fehlt Permission android.permission.$1"; fail=1
+            fi
+          }
+          check_perm CAMERA
+          check_perm FOREGROUND_SERVICE
+          check_perm FOREGROUND_SERVICE_CAMERA
+          check_perm POST_NOTIFICATIONS
+          MANIFEST_FILE="$(mktemp)"
+          APKANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          if [ -x "$APKANALYZER" ]; then
+            "$APKANALYZER" manifest print "$APK" > "$MANIFEST_FILE" 2>/dev/null || true
+          fi
+          if [ ! -s "$MANIFEST_FILE" ]; then
+            "$AAPT2" dump xmltree "$APK" --file AndroidManifest.xml > "$MANIFEST_FILE" 2>/dev/null || true
+          fi
+          if [ ! -s "$MANIFEST_FILE" ]; then
+            "$AAPT2" dump xmltree "$APK" AndroidManifest.xml > "$MANIFEST_FILE" 2>/dev/null || true
+          fi
+          if [ ! -s "$MANIFEST_FILE" ]; then
+            echo "::error::APK-Manifest konnte nicht ausgelesen werden (apkanalyzer/aapt2)"; fail=1
+          else
+            grep -i "foreground" "$MANIFEST_FILE" | head -5 \
+              | while IFS= read -r mline; do
+                  printf '::warning::MANIFEST> %s\n' "$(printf '%s' "$mline" | sed 's/%/%25/g')"
+                done || true
+            if grep -Eq 'foregroundServiceType="camera"|foregroundServiceType\([^)]*\)="camera"|foregroundServiceType="64"|foregroundServiceType\([^)]*\)="64"|foregroundServiceType="0x40"|foregroundServiceType\([^)]*\)="0x40"' "$MANIFEST_FILE"; then
+              echo "OK foregroundServiceType=camera"
+            else
+              echo "::error::APK-Manifest: foregroundServiceType=camera fehlt"; fail=1
+            fi
+            if grep -q 'FloatTrackerService' "$MANIFEST_FILE"; then
+              echo "OK FloatTrackerService deklariert"
+            else
+              echo "::error::APK-Manifest: FloatTrackerService fehlt"; fail=1
+            fi
+          fi
+          exit $fail
+
+      - name: Upload test & lint reports and stage logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-and-lint-reports-jdk${{ matrix.java }}
+          path: |
+            app/build/reports/tests/
+            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-debug.txt
+            app/build/reports/lint-results-release.html
+            app/build/reports/lint-results-release.txt
+            app/build/test-results/
+            ci-stage*.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload APKs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apks-jdk${{ matrix.java }}
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Gate - fail job if any stage failed
+        if: always()
+        run: |
+          if [ "${{ steps.s1.outcome }}" = "failure" ] \
+             || [ "${{ steps.s2.outcome }}" = "failure" ] \
+             || [ "${{ steps.s3.outcome }}" = "failure" ]; then
+            echo "::error::One or more CI stages failed — see diagnostics above (annotations + job summary)."
+            exit 1
+          fi
+          echo "All CI stages passed."
+
+  instrumented:
+    name: Instrumented smoke test (emulator, API 35)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    env:
+      GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.parallel=true"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.7 (with cache)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Enable KVM (emulator acceleration)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Locate Android SDK and install packages (platform/emulator/system-image 35)
+        run: |
+          echo "ANDROID_HOME (image) = ${ANDROID_HOME:-unset}"
+          if [ -z "${ANDROID_HOME:-}" ] || [ ! -d "${ANDROID_HOME:-}" ]; then
+            for cand in /usr/local/lib/android/sdk "$HOME/Android/Sdk" /opt/android-sdk; do
+              if [ -d "$cand" ]; then export ANDROID_HOME="$cand"; break; fi
+            done
+          fi
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/cmdline-tools/bin:$ANDROID_HOME/platform-tools:$PATH"
+          which sdkmanager || { echo "::error::sdkmanager not found under $ANDROID_HOME"; exit 1; }
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+
+      - name: Bootstrap Gradle wrapper if missing
+        run: |
+          if [ ! -f gradlew ]; then
+            echo "gradlew missing - generating wrapper (Gradle 8.7)"
+            gradle wrapper --gradle-version 8.7 --distribution-type bin
+          else
+            echo "gradlew present - using committed wrapper"
+          fi
+          chmod +x gradlew
+          ./gradlew --version
+
+      - name: Run instrumented smoke test on emulator (API 35)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: ./gradlew --no-daemon connectedDebugAndroidTest
+
+      - name: Upload instrumented test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: instrumented-test-reports
+          path: |
+            app/build/outputs/androidTest-results/
+            app/build/reports/androidTests/
+          if-no-files-found: ignore
+          retention-days: 14

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Pre-API-31 equivalent of data_extraction_rules.xml (cloud backup
+  exclusion). See res/xml/data_extraction_rules.xml for details.
+-->
+<full-backup-content>
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="file" path="datastore/posentracker_settings.preferences_pb" />
+</full-backup-content>

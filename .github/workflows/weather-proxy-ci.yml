@@ -1,0 +1,36 @@
+# Weather proxy tests (pure Python stdlib, no Android SDK needed).
+# Runs only when the proxy server code changes.
+
+name: Weather Proxy CI
+
+on:
+  push:
+    paths:
+      - "server/**"
+      - ".github/workflows/weather-proxy-ci.yml"
+  pull_request:
+    paths:
+      - "server/**"
+      - ".github/workflows/weather-proxy-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Proxy unit tests (Python 3.12)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run proxy tests
+        run: python3 -m unittest discover -s server/weather-proxy -v

@@ -1,0 +1,109 @@
+# Release workflow — direct APK distribution (NO Play Store).
+# Triggered by version tags (vX.Y.Z) or manually (workflow_dispatch):
+# builds the release APK (signed iff ANDROID_KEYSTORE_* secrets exist)
+# and, for tags, publishes it as an asset on a GitHub Release.
+# See docs/RELEASE.md.
+
+name: Release APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build + publish release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.parallel=true"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.7 (with cache)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Locate Android SDK and install packages (platform 35, build-tools 35.0.0)
+        run: |
+          echo "ANDROID_HOME (image) = ${ANDROID_HOME:-unset}"
+          if [ -z "${ANDROID_HOME:-}" ] || [ ! -d "${ANDROID_HOME:-}" ]; then
+            for cand in /usr/local/lib/android/sdk "$HOME/Android/Sdk" /opt/android-sdk; do
+              if [ -d "$cand" ]; then export ANDROID_HOME="$cand"; break; fi
+            done
+          fi
+          echo "ANDROID_HOME (resolved) = ${ANDROID_HOME:-unset}"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/cmdline-tools/bin:$ANDROID_HOME/platform-tools:$PATH"
+          which sdkmanager || { echo "::error::sdkmanager not found under $ANDROID_HOME"; ls "$ANDROID_HOME" || true; exit 1; }
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          sdkmanager --list_installed | grep -E "platforms;android-35|build-tools;35\.0\.0" \
+            || { echo "::error::Expected SDK packages missing:"; sdkmanager --list_installed; exit 1; }
+
+      - name: Configure release signing (only if keystore secret present)
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KS_KEYPASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ]; then
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret configured - release APK will be UNSIGNED and not installable. See docs/RELEASE.md."
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/signing"
+          printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/signing/release.keystore"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/signing/release.keystore" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_ALIAS=${KS_ALIAS:-upload}" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_PASSWORD=${KS_KEYPASS:-$KS_PASS}" >> "$GITHUB_ENV"
+          echo "Release signing configured from CI secrets."
+
+      - name: Build release APK
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew --version
+          ./gradlew --no-daemon assembleRelease --stacktrace
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: posentracker-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          ASSET="PosenTracker-${VERSION}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$ASSET"
+          gh release create "$GITHUB_REF_NAME" "$ASSET" \
+            --title "PosenTracker ${VERSION}" \
+            --generate-notes \
+            || gh release upload "$GITHUB_REF_NAME" "$ASSET" --clobber
