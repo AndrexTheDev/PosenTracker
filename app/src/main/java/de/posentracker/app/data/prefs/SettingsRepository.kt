@@ -49,6 +49,8 @@ data class AppSettings(
      */
     val apiKey: String = "",
     val nightMode: Boolean = true,
+    /** Record short local clips around bite events (opt-in, no audio). */
+    val eventClipsEnabled: Boolean = false,
 )
 
 private object Keys {
@@ -70,6 +72,7 @@ private object Keys {
     val PROXY_URL = stringPreferencesKey("proxy_base_url")
     val API_KEY = stringPreferencesKey("api_key")
     val NIGHT_MODE = booleanPreferencesKey("night_mode")
+    val EVENT_CLIPS = booleanPreferencesKey("event_clips_enabled")
 }
 
 class SettingsRepository(context: Context) {
@@ -103,6 +106,7 @@ class SettingsRepository(context: Context) {
             proxyBaseUrl = prefs[Keys.PROXY_URL] ?: "",
             apiKey = prefs[Keys.API_KEY] ?: "",
             nightMode = prefs[Keys.NIGHT_MODE] ?: true,
+            eventClipsEnabled = prefs[Keys.EVENT_CLIPS] ?: false,
         )
     }
 
@@ -134,6 +138,7 @@ class SettingsRepository(context: Context) {
             prefs[Keys.PROXY_URL] = settings.proxyBaseUrl
             prefs[Keys.API_KEY] = settings.apiKey
             prefs[Keys.NIGHT_MODE] = settings.nightMode
+            prefs[Keys.EVENT_CLIPS] = settings.eventClipsEnabled
         }
     }
 }

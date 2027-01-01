@@ -97,6 +97,17 @@ fun SettingsScreen(viewModel: SettingsViewModel = viewModel()) {
             viewModel.update { it.copy(nightMode = enabled) }
         }
 
+        Text("Aufzeichnung", style = MaterialTheme.typography.titleMedium)
+        SettingSwitch("Ereignis-Clips (lokal, ohne Ton)", settings.eventClipsEnabled) { enabled ->
+            viewModel.update { it.copy(eventClipsEnabled = enabled) }
+        }
+        Text(
+            "Kurze Clips um Biss-Events (ca. -5 s bis +3 s) als MP4 im Videos-Ordner " +
+                "PosenTracker. Automatische Löschung nach 7 Tagen. " +
+                "Wirkt ab dem nächsten Tracking-Start; pausiert bei Hitze (Thermal ≥ MODERATE).",
+            style = MaterialTheme.typography.bodySmall,
+        )
+
         Text("Wetter & Prognose", style = MaterialTheme.typography.titleMedium)
         Text(
             "Kommerzielle Free-Tiers: WeatherAPI.com oder OpenWeatherMap " +

@@ -68,6 +68,18 @@ echte Hardware (Mittelklasse-Gerät, Android 14+ empfohlen, plus ein
 - [ ] Bei stumm geschaltetem Medienkanal: Vibration + TTS erkennbar
 - [ ] TTS deutsch („Dip", „Lift", „Pose weg")
 
+## H. Ereignis-Clips (optional, Einstellung „Ereignis-Clips")
+
+- [ ] Deaktiviert (Standard): keine Dateien im Ordner „Movies/PosenTracker",
+      kein nennenswerter Speicherverbrauch im Dauerlauf
+- [ ] Aktiviert + Tracking läuft: nach Dip/Lift-Event erscheinen
+      `event_<Zeitstempel>_{pre,event,post}.mp4` im Videos-Ordner,
+      abspielbar, ohne Tonspur, Inhalt plausibel (pre = vor dem Event,
+      post ≈ 3 s danach)
+- [ ] Hitze-Test (Sonne): ab Thermal ≥ MODERATE keine neuen Clips
+- [ ] Deaktivieren + Neustart: keine weitere Aufzeichnung;
+      8 Tage alte Clips sind automatisch gelöscht
+
 ## Ergebnis dokumentieren
 
 Pro Lauf: Gerät/Android-Version, Datum, Wetter/Wind, alle Checkboxen +
