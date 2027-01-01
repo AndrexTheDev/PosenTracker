@@ -12,6 +12,8 @@ import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.video.Recorder
+import androidx.camera.video.VideoCapture
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -24,10 +26,12 @@ import de.posentracker.app.alert.AlertSettings
 import de.posentracker.app.alert.LowLatencyAlertEngine
 import de.posentracker.app.camera.AnalysisResolution
 import de.posentracker.app.camera.CameraPipelineManager
+import de.posentracker.app.camera.EventClipRecorder
 import de.posentracker.app.camera.FrameAnalyzer
 import de.posentracker.app.camera.LensSelector
 import de.posentracker.app.data.db.BiteEventEntity
 import de.posentracker.app.data.db.SessionEntity
+import de.posentracker.app.tracking.BiteEventType
 import de.posentracker.app.tracking.BiteSignal
 import de.posentracker.app.tracking.BiteSignalProcessor
 import de.posentracker.app.tracking.SensitivityPreset
@@ -73,6 +77,7 @@ class FloatTrackerService : Service(), LifecycleOwner {
     private lateinit var alertEngine: LowLatencyAlertEngine
     private lateinit var thermalManager: ThermalManager
     private lateinit var pipeline: CameraPipelineManager
+    private var clipRecorder: EventClipRecorder? = null
 
     private var sessionId: Long = 0L
     private var currentResolution: AnalysisResolution = AnalysisResolution.MEDIUM
@@ -110,6 +115,7 @@ class FloatTrackerService : Service(), LifecycleOwner {
                 CameraSession.emitThermal(state)
                 val policy = ThermalPolicies.forState(state)
                 analyzer.frameSkip = policy.frameSkip
+                clipRecorder?.setRecordingAllowed(!policy.pauseClips)
             }
         }
 
@@ -120,6 +126,7 @@ class FloatTrackerService : Service(), LifecycleOwner {
             {
                 val provider = providerFuture.get()
                 pipeline = CameraPipelineManager(this, provider, this, analyzer)
+                pipeline.onVideoCaptureChanged = { vc -> onVideoCaptureChanged(vc) }
                 CameraSession.pipeline = pipeline
                 CameraSession.analyzer = analyzer
                 CameraSession.tracker = tracker
@@ -167,7 +174,10 @@ class FloatTrackerService : Service(), LifecycleOwner {
         isRunning = false
         CameraSession.setRunning(false)
         thermalManager.stop()
+        clipRecorder?.stop()
+        clipRecorder = null
         if (::pipeline.isInitialized) {
+            pipeline.onVideoCaptureChanged = null
             pipeline.unbind()
             pipeline.close()
         }
@@ -192,6 +202,21 @@ class FloatTrackerService : Service(), LifecycleOwner {
     }
 
     private var isRunning = false
+
+    /** (Re)creates the clip recorder whenever the pipeline rebinds video. */
+    private fun onVideoCaptureChanged(videoCapture: VideoCapture<Recorder>?) {
+        clipRecorder?.stop()
+        clipRecorder = null
+        if (videoCapture == null) return
+        val app = application as PosenTrackerApp
+        if (!app.settingsRepository.currentSettings.eventClipsEnabled) return
+        val recorder = EventClipRecorder(this, videoCapture)
+        clipRecorder = recorder
+        recorder.start()
+        recorder.setRecordingAllowed(
+            !ThermalPolicies.forState(thermalManager.state.value).pauseClips
+        )
+    }
 
     private suspend fun applySettingsAndBind() {
         if (!::pipeline.isInitialized) return
@@ -223,6 +248,7 @@ class FloatTrackerService : Service(), LifecycleOwner {
             iso = settings.iso,
             exposureTimeNs = settings.exposureTimeNs,
             resolution = currentResolution,
+            videoCaptureEnabled = settings.eventClipsEnabled,
         )
     }
 
@@ -232,6 +258,9 @@ class FloatTrackerService : Service(), LifecycleOwner {
 
     private fun onBiteEvent(signal: BiteSignal) {
         alertEngine.alert(signal.type)
+        if (signal.type != BiteEventType.LOST_TRACK) {
+            clipRecorder?.onEvent(signal.timestampMs)
+        }
         CameraSession.emitEvent(signal)
         val app = application as PosenTrackerApp
         val traceJson = JSONArray().apply {

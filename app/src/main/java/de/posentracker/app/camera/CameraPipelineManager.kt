@@ -10,6 +10,10 @@ import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
+import androidx.camera.video.Quality
+import androidx.camera.video.QualitySelector
+import androidx.camera.video.Recorder
+import androidx.camera.video.VideoCapture
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.lifecycle.LifecycleOwner
@@ -50,6 +54,19 @@ class CameraPipelineManager(
     private var preview: Preview? = null
     private var imageAnalysis: ImageAnalysis? = null
 
+    private var videoCaptureEnabledState = false
+
+    /** Live video use case (null when event clips are disabled). */
+    var videoCapture: VideoCapture<Recorder>? = null
+        private set
+
+    /**
+     * Invoked on the main thread after every (re)bind/unbind with the new
+     * live [VideoCapture] (or null). The service uses it to (re)create its
+     * EventClipRecorder so rebinds from the UI never leave it stale.
+     */
+    var onVideoCaptureChanged: ((VideoCapture<Recorder>?) -> Unit)? = null
+
     /** Single analysis thread (CameraX setAnalyzer requires an Executor). */
     private var analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor()
 
@@ -71,7 +88,11 @@ class CameraPipelineManager(
         iso: Int?,
         exposureTimeNs: Long?,
         resolution: AnalysisResolution,
+        videoCaptureEnabled: Boolean? = null,
     ) {
+        // Null keeps the previous state (UI rebinds); the service passes an explicit value.
+        val useVideo = videoCaptureEnabled ?: videoCaptureEnabledState
+        videoCaptureEnabledState = useVideo
         val selector: CameraSelector = lens?.let { LensSelector.selectorFor(it) }
             ?: LensSelector.defaultSelector()
 
@@ -89,20 +110,40 @@ class CameraPipelineManager(
 
         val newPreview = previewBuilder.build()
         val newAnalysis = analysisBuilder.build()
+        val newVideoCapture: VideoCapture<Recorder>? = if (useVideo) {
+            val recorder = Recorder.Builder()
+                .setQualitySelector(QualitySelector.from(Quality.SD))
+                .build()
+            VideoCapture.with(recorder)
+        } else {
+            null
+        }
         if (analysisExecutor.isShutdown) {
             analysisExecutor = Executors.newSingleThreadExecutor()
         }
         newAnalysis.setAnalyzer(analysisExecutor, analyzer)
 
         cameraProvider.unbindAll()
-        camera = cameraProvider.bindToLifecycle(
-            lifecycleOwner,
-            selector,
-            newPreview,
-            newAnalysis,
-        )
+        camera = if (newVideoCapture != null) {
+            cameraProvider.bindToLifecycle(
+                lifecycleOwner,
+                selector,
+                newPreview,
+                newAnalysis,
+                newVideoCapture,
+            )
+        } else {
+            cameraProvider.bindToLifecycle(
+                lifecycleOwner,
+                selector,
+                newPreview,
+                newAnalysis,
+            )
+        }
         preview = newPreview
         imageAnalysis = newAnalysis
+        videoCapture = newVideoCapture
+        onVideoCaptureChanged?.invoke(newVideoCapture)
         setZoom(zoomRatio)
     }
 
@@ -128,6 +169,8 @@ class CameraPipelineManager(
         camera = null
         preview = null
         imageAnalysis = null
+        videoCapture = null
+        onVideoCaptureChanged?.invoke(null)
     }
 
     /** Shuts down the analysis executor. Call once when the owner goes away. */
