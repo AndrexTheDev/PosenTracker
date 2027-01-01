@@ -64,7 +64,9 @@ und Fangbuch funktionieren ohne Internet und ohne Account.
   (Analyzer, Processor, UI) bleibt unverändert.
 - **Detektor (optional):** `FloatDetector`-Interface; Apache-2.0-Optionen
   YOLOX-Nano, NanoDet-Plus, PicoDet, RTMDet, RT-DETR, D-FINE via LiteRT.
-  Standard ist `NoOpDetector` + Tap-Kalibrierung mit Lupe.
+  Standard ist `NoOpDetector` + Tap-Kalibrierung mit Lupe. Bewertung der
+Swap-in-Optionen (OpenCV/LiteRT/ONNX, Lizenzen, 16 KB, Phasenplan):
+`docs/DETECTOR-EVALUATION.md`.
 - **Processor:** `BiteSignalProcessor` — Medianfilter (Glare-Reject),
   globale Shake-Kompensation, gleitende Wellen-Baseline (Median),
   wellenadaptive Schwellen, Persistenz-Check, Klassifikation in

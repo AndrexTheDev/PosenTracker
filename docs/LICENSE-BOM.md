@@ -1,7 +1,9 @@
 # License Bill of Materials (Commercial-Safe)
 
-Stand: Dezember 2026. Alle Komponenten sind für ein kommerzielles
-Android-Produkt (Werbung / Einmalkauf / Abo) freigegeben.
+Stand: Dezember 2026. Alle Komponenten sind lizenztechnisch unbedenklich
+für einen kommerziellen Einsatz (keine Copyleft-Pflichten). Die Verteilung
+erfolgt als Direkt-APK (siehe `docs/RELEASE.md`) — die kommerziell-sichere
+Auswahl bleibt trotzdem Maßgabe.
 
 ## Eingesetzte Komponenten
 
@@ -11,7 +13,7 @@ Android-Produkt (Werbung / Einmalkauf / Abo) freigegeben.
 | Kotlin | 2.0.20 | Apache-2.0 | Sprache |
 | AndroidX Core / Lifecycle / Activity | 1.13.1 / 2.8.6 / 1.9.3 | Apache-2.0 | Basis |
 | Jetpack Compose BOM + Material3 | 2024.09.03 | Apache-2.0 | UI |
-| CameraX (core/camera2/lifecycle/view) | 1.4.0 | Apache-2.0 | Kamera |
+| CameraX (core/camera2/lifecycle/view/video) | 1.4.0 | Apache-2.0 | Kamera + Ereignis-Clips |
 | Room | 2.6.1 | Apache-2.0 | Offline-DB |
 | DataStore Preferences | 1.1.1 | Apache-2.0 | Einstellungen |
 | OkHttp | 4.12.0 | Apache-2.0 | Wetter-API |
@@ -30,9 +32,10 @@ Android-Produkt (Werbung / Einmalkauf / Abo) freigegeben.
 
 | Komponente | Lizenz | Status in dieser Codebase |
 |---|---|---|
-| OpenCV ≥ 4.5.0 (bevorzugt 4.10+/5.x, u. a. wegen TrackerVit-Fixes #30170/#30394) | Apache-2.0 | Optional: `TrackerVit`/`TrackerNano` hinter `FloatTracker`-Interface (siehe ARCHITECTURE.md). Standard: dependency-freier `TemplateKalmanTracker` |
+| OpenCV ≥ 4.5.0 (empfohlen 4.12.0 Maven-AAR, 16-KB-ausgerichtet; 5.0.0 nur als 16kb-page-fix-Archiv) | Apache-2.0 | Optional: `TrackerVit`/`TrackerNano` hinter `FloatTracker`-Interface. Standard: dependency-freier `TemplateKalmanTracker`. Details: `docs/DETECTOR-EVALUATION.md` |
 | YOLOX-Nano/Tiny, NanoDet-Plus, PicoDet, RTMDet, RT-DETR, D-FINE | Apache-2.0 | Optional: hinter `FloatDetector`-Interface (Auto-Find/Re-Lock). Standard: `NoOpDetector` (Tap-Kalibrierung) |
-| LiteRT / Google AI Edge | Apache-2.0 (Wrapper/LiteRT-LM) | Edge-Runtime für Detektoren. Exakte SDK-Distributions-Lizenz + Modell-/Datensatzlizenzen vor Release separat auditieren |
+| LiteRT / Google AI Edge | Apache-2.0 | Edge-Runtime für Detektoren (bevorzugte Phase-2-Option). Exakte SDK-Distributions-Lizenz + Modell-/Datensatzlizenzen vor Release separat auditieren |
+| ONNX Runtime Android | MIT | Alternative Detektor-Runtime (Phase 2, Spike-Entscheidung vs. LiteRT). 16-KB-Alignment je Version vor Integration prüfen |
 
 ## Wetter-APIs (kommerziell lizenzsicher)
 
@@ -47,5 +50,5 @@ Android-Produkt (Werbung / Einmalkauf / Abo) freigegeben.
 
 1. Exakte Lizenz der gewählten LiteRT-SDK-Distribution prüfen.
 2. Modell- und Datensatzlizenzen getrennt vom Code auditieren.
-3. Wetter-Attribution im Store-Listing + in der App anzeigen.
+3. Wetter-Attribution in der App anzeigen.
 4. Keine API-Keys in der APK (Server-Proxy, siehe ARCHITECTURE.md).
