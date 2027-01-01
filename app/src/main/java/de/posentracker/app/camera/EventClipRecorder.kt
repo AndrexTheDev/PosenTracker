@@ -5,8 +5,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
-import androidx.camera.video.AudioConfig
-import androidx.camera.video.FileVideoOutputOptions
+import androidx.camera.video.FileOutputOptions
 import androidx.camera.video.Recorder
 import androidx.camera.video.Recording
 import androidx.camera.video.VideoCapture
@@ -14,7 +13,6 @@ import androidx.camera.video.VideoRecordEvent
 import androidx.core.content.ContextCompat
 import java.io.File
 import java.util.concurrent.Executors
-import java.util.function.Consumer
 
 /**
  * Pure filename/retention helpers for [EventClipRecorder] (JVM-testable).
