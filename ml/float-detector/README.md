@@ -26,7 +26,16 @@ ml/float-detector/
    (see `docs/QA-DEVICE-TESTS.md`): varied distance (10/25/40 m),
    light (overcast, glare, dusk), wave states; include hard negatives
    (empty water, glint, birds, other floats/buoys).
-2. Extract frames (2–5 fps is enough; deduplicate near-identical frames):
+2a. **In-app bootstrap (recommended):** in the app's *Video test*, run
+   the analysis with your calibration, then tap
+   „Als Datensatz exportieren (Frames + Labels)“. It writes a session
+   (JPG every ≈0.33 s + YOLO labels from the tracker + `session.json`)
+   to `Android/data/de.posentracker.app/files/float-dataset/<session>/`
+   — copy that folder to `data/raw/<session>/`. Tracker boxes are a
+   starting point: review/correct them in CVAT (step 3), especially
+   empty-label background frames.
+2b. Or extract frames manually (2–5 fps is enough; deduplicate
+   near-identical frames):
    ```bash
    ffmpeg -i session.mp4 -vf fps=3 data/raw/<session>/img_%05d.jpg
    ```
