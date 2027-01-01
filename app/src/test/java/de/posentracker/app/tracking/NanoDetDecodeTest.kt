@@ -13,7 +13,7 @@ class NanoDetDecodeTest {
     private fun tensorWithAnchor(
         anchorIndex: Int,
         score: Float,
-        bins: intArrayOf(2, 1, 2, 3)
+        bins: IntArray = intArrayOf(2, 1, 2, 3)
     ): FloatArray {
         val out = FloatArray(NanoDetDecode.expectedOutputLength())
         val base = anchorIndex * rowLen
