@@ -222,6 +222,16 @@ jobs:
               echo "::error::APK-Manifest: FloatTrackerService fehlt"; fail=1
             fi
           fi
+          echo "Pruefe 16KB-ELF-Alignment der 64-bit Native Libs (Debug + Release)"
+          if ! python3 scripts/check_elf_alignment.py "$APK"; then
+            echo "::error::Mindestens eine 64-bit .so ist nicht 16KB-ausgerichtet (Debug)"; fail=1
+          fi
+          for cand in app/build/outputs/apk/release/*.apk; do
+            [ -e "$cand" ] || continue
+            if ! python3 scripts/check_elf_alignment.py "$cand"; then
+              echo "::error::Mindestens eine 64-bit .so ist nicht 16KB-ausgerichtet (Release)"; fail=1
+            fi
+          done
           exit $fail
 
       - name: Upload test & lint reports and stage logs
