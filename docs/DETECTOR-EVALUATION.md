@@ -121,6 +121,17 @@ Processing wie bei ONNX).
 
 ## 7. Empfehlung & Phasenplan
 
+> **Status-Update (Phase-1-Spike umgesetzt):** Implementiert wurde
+> **TrackerNano** statt VitTrack: Das VitTrack-ONNX liegt in
+> `opencv_zoo` nur als Git-LFS-Objekt vor (in dieser Umgebung nicht
+> ladbar), während die NanoTrack-v2-Modelle (SiamTrackers, Apache-2.0)
+> direkt im Repo verfügbar waren (SHA-256 gepinnt, siehe
+> `LICENSE-BOM.md`). OpenCV 4.12.0 kommt als Maven-AAR (16 KB
+> verifiziert; zusätzlich Gate per `scripts/check_elf_alignment.py` in
+> der CI), ABI-Filter `arm64-v8a`/`x86_64`. Default bleibt
+> `TemplateKalmanTracker`; die A/B-Messung erfolgt über den
+> „Mit Video testen"-Modus (QA-Protokoll §A).
+
 1. **Phase 0 (jetzt):** Status quo behalten. Keine native Dependency.
 2. **Phase 1 — VitTrack-A/B (nächster sinnvoller Schritt):**
    `org.opencv:opencv:4.12.0` als optionale Dependency hinter

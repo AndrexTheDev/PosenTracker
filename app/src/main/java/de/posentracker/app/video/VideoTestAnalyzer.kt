@@ -4,12 +4,14 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import de.posentracker.app.PosenTrackerApp
 import de.posentracker.app.tracking.BiteSignal
 import de.posentracker.app.tracking.BiteSignalProcessor
 import de.posentracker.app.tracking.GrayFrame
 import de.posentracker.app.tracking.SensitivityPreset
 import de.posentracker.app.tracking.SignalSample
-import de.posentracker.app.tracking.TemplateKalmanTracker
+import de.posentracker.app.tracking.TrackerBackend
+import de.posentracker.app.tracking.TrackerFactory
 import de.posentracker.app.tracking.TracePoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -28,7 +30,8 @@ data class VideoTestResult(
 
 /**
  * "Mit Video testen" mode (QA + user trust feature, analogous to BobberCue):
- * reuses the exact same [TemplateKalmanTracker] + [BiteSignalProcessor]
+ * reuses the exact same tracker pipeline (per setting: template or
+ * OpenCV Nano, see TrackerFactory) + [BiteSignalProcessor]
  * pipeline on a local video file. No copies are stored; analysis is fully
  * offline.
  *
@@ -53,7 +56,11 @@ class VideoTestAnalyzer(private val context: Context) {
             )?.toLongOrNull() ?: 0L
             if (durationMs <= 0) return@withContext VideoTestResult(emptyList(), emptyList(), 0, 0)
 
-            val tracker = TemplateKalmanTracker()
+            val app = context.applicationContext as? PosenTrackerApp
+            val backend = TrackerBackend.fromSetting(
+                app?.settingsRepository?.currentSettings?.trackerBackend
+            )
+            val tracker = TrackerFactory.create(context, backend)
             val processor = BiteSignalProcessor(preset)
             val events = mutableListOf<BiteSignal>()
             val trace = mutableListOf<TracePoint>()

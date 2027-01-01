@@ -13,6 +13,11 @@ android {
         applicationId = "de.posentracker.app"
         minSdk = 26
         targetSdk = 35
+        // 64-bit only: OpenCV's native libs ship per ABI; 32-bit devices are
+        // out of scope (see docs/DETECTOR-EVALUATION.md). Keeps the APK lean.
+        ndk {
+            abiFilters.addAll(listOf("arm64-v8a", "x86_64"))
+        }
         // Version source of truth for releases is the Git tag (see
         // .github/workflows/release.yml): it passes -PappVersionName and
         // -PappVersionCode derived from vMAJOR.MINOR.PATCH
@@ -96,6 +101,7 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.androidx.camera.video)
+    implementation(libs.opencv)
 
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

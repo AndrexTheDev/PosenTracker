@@ -14,6 +14,8 @@ Auswahl bleibt trotzdem Maßgabe.
 | AndroidX Core / Lifecycle / Activity | 1.13.1 / 2.8.6 / 1.9.3 | Apache-2.0 | Basis |
 | Jetpack Compose BOM + Material3 | 2024.09.03 | Apache-2.0 | UI |
 | CameraX (core/camera2/lifecycle/view/video) | 1.4.0 | Apache-2.0 | Kamera + Ereignis-Clips |
+| OpenCV (Android-AAR, Maven Central) | 4.12.0 | Apache-2.0 | Optionales NanoTrack-Backend (16-KB-ausgerichtet, binär verifiziert) |
+| NanoTrack-v2-ONNX-Modelle (SiamTrackers/NanoTrack) | v2 | Apache-2.0 | Assets für TrackerNano: Backbone (1.057 KB, sha256:530bdd0c…) + Head (726 KB, sha256:0d8c0637…) |
 | Room | 2.6.1 | Apache-2.0 | Offline-DB |
 | DataStore Preferences | 1.1.1 | Apache-2.0 | Einstellungen |
 | OkHttp | 4.12.0 | Apache-2.0 | Wetter-API |
@@ -32,7 +34,7 @@ Auswahl bleibt trotzdem Maßgabe.
 
 | Komponente | Lizenz | Status in dieser Codebase |
 |---|---|---|
-| OpenCV ≥ 4.5.0 (empfohlen 4.12.0 Maven-AAR, 16-KB-ausgerichtet; 5.0.0 nur als 16kb-page-fix-Archiv) | Apache-2.0 | Optional: `TrackerVit`/`TrackerNano` hinter `FloatTracker`-Interface. Standard: dependency-freier `TemplateKalmanTracker`. Details: `docs/DETECTOR-EVALUATION.md` |
+| OpenCV ≥ 4.5.0 (empfohlen 4.12.0 Maven-AAR, 16-KB-ausgerichtet; 5.0.0 nur als 16kb-page-fix-Archiv) | Apache-2.0 | Eingesetzt als optionales Backend (`OpenCvNanoTracker`, Setting `trackerBackend`, Standard: `TemplateKalmanTracker`). Details: `docs/DETECTOR-EVALUATION.md` |
 | YOLOX-Nano/Tiny, NanoDet-Plus, PicoDet, RTMDet, RT-DETR, D-FINE | Apache-2.0 | Optional: hinter `FloatDetector`-Interface (Auto-Find/Re-Lock). Standard: `NoOpDetector` (Tap-Kalibrierung) |
 | LiteRT / Google AI Edge | Apache-2.0 | Edge-Runtime für Detektoren (bevorzugte Phase-2-Option). Exakte SDK-Distributions-Lizenz + Modell-/Datensatzlizenzen vor Release separat auditieren |
 | ONNX Runtime Android | MIT | Alternative Detektor-Runtime (Phase 2, Spike-Entscheidung vs. LiteRT). 16-KB-Alignment je Version vor Integration prüfen |

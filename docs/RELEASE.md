@@ -69,6 +69,8 @@ neu installiert werden (alle lokalen Daten gehen verloren).
 
 1. APK-Datei öffnen (einmalig „Unbekannte Quellen" für die Datei-App erlauben)
    oder per `adb install app-release.apk`.
+   Die APK enthält nur 64-bit-native Libs (`arm64-v8a`, `x86_64`) —
+   Installation auf 64-bit-Geräten (Praxis: alle aktuellen Geräte).
 2. Updates: neue APK über die installierte App installieren — Nutzerdaten
    (Fangbuch, Einstellungen) bleiben erhalten, solange mit demselben
    Release-Keystore signiert wurde.

@@ -7,6 +7,14 @@ echte Hardware (Mittelklasse-Gerät, Android 14+ empfohlen, plus ein
 
 ## A. Tracking-Genauigkeit
 
+- [ ] A/B-Vergleich Template vs. NanoTrack (Einstellungen → Tracker):
+      denselben Clip im „Mit Video testen" mit beiden Backends laufen
+      lassen; LOST_TRACK-Anzahl, Fehlalarme und Flüssigkeit notieren
+      (NanoTrack muss sich mindestens behaupten)
+- [ ] NanoTrack aktiv: kein Absturz, kein Dauer-Verlust bei schwachem
+      Licht/Gegenlicht; bei Modell-/OpenCV-Fehlern Fallback aufs
+      Template (Tracking läuft weiter)
+
 - [ ] Entfernungen 10 m / 25 m / 40 m (Bändermaß abwerfen), Teleobjektiv-Sperre
       vs. „Auto": Pose bleibt im Bild, kein Springen des Zooms
 - [ ] Ruhiges Wasser 10 Min.: ≤ 1 Fehlalarm, kein Tracking-Verlust

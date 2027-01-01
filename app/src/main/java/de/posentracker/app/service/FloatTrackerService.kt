@@ -35,7 +35,8 @@ import de.posentracker.app.tracking.BiteEventType
 import de.posentracker.app.tracking.BiteSignal
 import de.posentracker.app.tracking.BiteSignalProcessor
 import de.posentracker.app.tracking.SensitivityPreset
-import de.posentracker.app.tracking.TemplateKalmanTracker
+import de.posentracker.app.tracking.TrackerBackend
+import de.posentracker.app.tracking.TrackerFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -100,7 +101,10 @@ class FloatTrackerService : Service(), LifecycleOwner {
             )
         }
 
-        val tracker = TemplateKalmanTracker()
+        val tracker = TrackerFactory.create(
+            this,
+            TrackerBackend.fromSetting(app.settingsRepository.currentSettings.trackerBackend),
+        )
         val processor = BiteSignalProcessor(SensitivityPreset.CUSTOM)
         val analyzer = FrameAnalyzer(
             tracker = tracker,
