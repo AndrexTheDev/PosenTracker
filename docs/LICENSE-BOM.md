@@ -38,6 +38,7 @@ Auswahl bleibt trotzdem Maßgabe.
 | YOLOX-Nano/Tiny, NanoDet-Plus, PicoDet, RTMDet, RT-DETR, D-FINE | Apache-2.0 | Optional: hinter `FloatDetector`-Interface (Auto-Find/Re-Lock). Standard: `NoOpDetector` (Tap-Kalibrierung) |
 | LiteRT / Google AI Edge | Apache-2.0 | Edge-Runtime für Detektoren (bevorzugte Phase-2-Option). Exakte SDK-Distributions-Lizenz + Modell-/Datensatzlizenzen vor Release separat auditieren |
 | ONNX Runtime Android | MIT | Alternative Detektor-Runtime (Phase 2, Spike-Entscheidung vs. LiteRT). 16-KB-Alignment je Version vor Integration prüfen |
+| OpenCV DNN (in OpenCV 4.12.0 enthalten — s. o.) | Apache-2.0 | Phase-2b-Detektor-Runtime hinter `FloatDetector` (kein neues Artefakt); NanoDet-Plus-Modell folgt separat mit Hash + Datenprovenienz |
 
 ## Wetter-APIs (kommerziell lizenzsicher)
 

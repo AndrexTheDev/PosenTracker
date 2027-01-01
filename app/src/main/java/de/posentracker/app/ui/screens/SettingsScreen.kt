@@ -97,6 +97,28 @@ fun SettingsScreen(viewModel: SettingsViewModel = viewModel()) {
             style = MaterialTheme.typography.bodySmall,
         )
 
+        Text("Detektor", style = MaterialTheme.typography.titleMedium)
+        Row {
+            Button(
+                onClick = { viewModel.update { it.copy(detectorBackend = "none") } },
+                enabled = settings.detectorBackend != "none",
+                modifier = Modifier.weight(1f).padding(2.dp),
+            ) { Text("Aus") }
+            Button(
+                onClick = { viewModel.update { it.copy(detectorBackend = "nanodet") } },
+                enabled = settings.detectorBackend != "nanodet",
+                modifier = Modifier.weight(1f).padding(2.dp),
+            ) { Text("NanoDet (OpenCV)") }
+        }
+        Text(
+            "Standard: aus (Pose wird angetippt). NanoDet ist experimentell für die " +
+                "automatische Wiedererfassung nach Signalverlust und braucht ein " +
+                "trainiertes Float-Modell (Phase 2) — es wird noch nicht mitgeliefert; " +
+                "ohne Modell bleibt die App wirkungsgleich zu Aus. Wirkt ab dem " +
+                "nächsten Tracking-Start.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+
         Text("Alarme", style = MaterialTheme.typography.titleMedium)
         SettingSwitch("Ton (SoundPool)", settings.soundEnabled) { enabled ->
             viewModel.update { it.copy(soundEnabled = enabled) }

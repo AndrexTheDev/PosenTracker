@@ -132,8 +132,11 @@ Die Detektor-Entwicklung ist eine Offline-Pipeline
 (`ml/float-detector/`, Playbook `docs/DETECTOR-DATASET.md`): eigene
 Wasser-Aufnahmen → Annotation (CVAT, 1 Klasse `float`) → Prep-Skript
 (Session-Split, COCO/YOLO-Export, stdlib-only) → NanoDet-Plus-Fine-Tune →
-ONNX/TFLite-INT8-Export. Die App enthält **noch keinen** Detektor
-(`NoOpDetector` bleibt Standard). Tracker-seitig ist Phase 1 umgesetzt:
+ONNX/TFLite-INT8-Export. Detektor-seitig (Phase 2b) ist die Runtime bereits verdrahtet:
+reiner NanoDet-Dekoder + OpenCV-DNN-Detektor hinter `FloatDetector`
+mit Relock-Hook (nur nach Signalverlust) — gebündelt ist aber noch
+**kein Modell**, die Factory fällt auf `NoOpDetector` zurück.
+Tracker-seitig ist Phase 1 umgesetzt:
 OpenCV 4.12.0 + NanoTrack-v2 als optionales Backend hinter
 `FloatTracker` (Setting, Template-Fallback; Details
 `docs/DETECTOR-EVALUATION.md`).
@@ -149,7 +152,7 @@ OpenCV 4.12.0 + NanoTrack-v2 als optionales Backend hinter
 
 Der Gradle-Wrapper (8.7, `gradle/wrapper/gradle-wrapper.jar`) ist eingecheckt.
 GitHub Actions (`.github/workflows/android-ci.yml`) validiert jeden Push auf
-einem Runner mit Android SDK 35: JVM-Unit-Tests (47) auf JDK 17 **und** 21,
+einem Runner mit Android SDK 35: JVM-Unit-Tests (54) auf JDK 17 **und** 21,
 Lint (debug+release), Debug-/Release-APK (R8), APK-Manifest-Check
 (`foregroundServiceType="camera"` + Kern-Permissions), 16-KB-ELF-Gate
 (`scripts/check_elf_alignment.py`: alle nativen Libs auf 16-KB-Seiten

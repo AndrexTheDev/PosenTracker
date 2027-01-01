@@ -53,6 +53,8 @@ data class AppSettings(
     val eventClipsEnabled: Boolean = false,
     /** "template" (default, dependency-free) | "nano" (OpenCV TrackerNano, experimental). */
     val trackerBackend: String = "template",
+    /** "none" (default) | "nanodet" (OpenCV DNN, experimental; needs trained float model). */
+    val detectorBackend: String = "none",
 )
 
 private object Keys {
@@ -76,6 +78,7 @@ private object Keys {
     val NIGHT_MODE = booleanPreferencesKey("night_mode")
     val EVENT_CLIPS = booleanPreferencesKey("event_clips_enabled")
     val TRACKER_BACKEND = stringPreferencesKey("tracker_backend")
+    val DETECTOR_BACKEND = stringPreferencesKey("detector_backend")
 }
 
 class SettingsRepository(context: Context) {
@@ -111,6 +114,7 @@ class SettingsRepository(context: Context) {
             nightMode = prefs[Keys.NIGHT_MODE] ?: true,
             eventClipsEnabled = prefs[Keys.EVENT_CLIPS] ?: false,
             trackerBackend = prefs[Keys.TRACKER_BACKEND] ?: "template",
+            detectorBackend = prefs[Keys.DETECTOR_BACKEND] ?: "none",
         )
     }
 
@@ -144,6 +148,7 @@ class SettingsRepository(context: Context) {
             prefs[Keys.NIGHT_MODE] = settings.nightMode
             prefs[Keys.EVENT_CLIPS] = settings.eventClipsEnabled
             prefs[Keys.TRACKER_BACKEND] = settings.trackerBackend
+            prefs[Keys.DETECTOR_BACKEND] = settings.detectorBackend
         }
     }
 }
