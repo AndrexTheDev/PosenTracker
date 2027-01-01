@@ -58,10 +58,14 @@ und Fangbuch funktionieren ohne Internet und ohne Account.
 
 - **Tracker:** `TemplateKalmanTracker` (NCC-Template-Matching +
   Alpha-Beta-Motion-Modell mit Bewegungsgrenzen; Flat-Template-SSD-
-  Fallback für einfarbige Posen ohne Template-Varianz). Swap-in:
-  OpenCV-`TrackerVit`/`TrackerNano` (Apache-2.0, ONNX) hinter dem
-  `FloatTracker`-Interface implementieren — die restliche Pipeline
-  (Analyzer, Processor, UI) bleibt unverändert.
+  Fallback für einfarbige Posen ohne Template-Varianz). Optionales
+  Backend: `OpenCvNanoTracker` (OpenCV 4.12 `TrackerNano`, Apache-2.0-
+  Modelle aus SiamTrackers/NanoTrack v2) hinter demselben
+  `FloatTracker`-Interface, per Einstellung `trackerBackend` wählbar
+  (Standard: Template; Fehler → automatischer Template-Fallback).
+  Updates laufen auf einem ROI-Crop (Gray→BGR nur auf dem Crop).
+  Die restliche Pipeline (Analyzer, Processor, UI) bleibt unverändert.
+  Details: `docs/DETECTOR-EVALUATION.md`.
 - **Detektor (optional):** `FloatDetector`-Interface; Apache-2.0-Optionen
   YOLOX-Nano, NanoDet-Plus, PicoDet, RTMDet, RT-DETR, D-FINE via LiteRT.
   Standard ist `NoOpDetector` + Tap-Kalibrierung mit Lupe. Bewertung der
