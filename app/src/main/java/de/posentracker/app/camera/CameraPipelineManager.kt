@@ -114,7 +114,7 @@ class CameraPipelineManager(
             val recorder = Recorder.Builder()
                 .setQualitySelector(QualitySelector.from(Quality.SD))
                 .build()
-            VideoCapture.with(recorder)
+            VideoCapture.withOutput(recorder)
         } else {
             null
         }

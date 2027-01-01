@@ -151,16 +151,15 @@ class EventClipRecorder(
         if (!running || stopped || !recordingAllowed || currentRecording != null) return null
         val file = File(segmentsDir, EventClipFiles.segmentName(System.currentTimeMillis()))
         val recording = runCatching {
-            videoCapture.videoControl.startRecording(
-                FileVideoOutputOptions.Builder(file).build(),
-                AudioConfig.create(false),
-                mainExecutor,
-                Consumer { event: VideoRecordEvent ->
+            // New CameraX 1.4 API: prepareRecording + start(). Audio stays
+            // off unless withAudioEnabled() is called (we never call it).
+            videoCapture.output
+                .prepareRecording(context, FileOutputOptions.Builder(file).build())
+                .start(mainExecutor) { event: VideoRecordEvent ->
                     if (event is VideoRecordEvent.Finalize) {
                         onSegmentFinalized(file, event)
                     }
-                },
-            )
+                }
         }.getOrNull() ?: run {
             file.delete()
             return null
