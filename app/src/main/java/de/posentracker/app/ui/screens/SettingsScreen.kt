@@ -103,9 +103,8 @@ fun SettingsScreen(viewModel: SettingsViewModel = viewModel()) {
         }
         Text(
             "Kurze Clips um Biss-Events (ca. -5 s bis +3 s) als MP4 im Videos-Ordner " +
-                "„PosenTracker" +
-                automatische Löschung nach 7 Tagen. Wirkt ab dem nächsten Tracking-Start; " +
-                "pausiert bei Hitze (Thermal ≥ MODERATE).",
+                "PosenTracker. Automatische Löschung nach 7 Tagen. " +
+                "Wirkt ab dem nächsten Tracking-Start; pausiert bei Hitze (Thermal ≥ MODERATE).",
             style = MaterialTheme.typography.bodySmall,
         )
 
