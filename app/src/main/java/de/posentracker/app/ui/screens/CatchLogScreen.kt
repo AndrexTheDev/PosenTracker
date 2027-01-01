@@ -20,12 +20,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.posentracker.app.PosenTrackerApp
+import de.posentracker.app.data.catchlog.CatchLogCsv
 import de.posentracker.app.data.geo.DeviceLocation
 import de.posentracker.app.data.db.CatchLogEntity
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,6 +64,9 @@ class CatchLogViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /** All entries as CSV (RFC 4180, UTF-8) for SAF export. */
+    fun exportCsv(): String = CatchLogCsv.toCsv(_entries.value)
+
     /** Last known GPS fix (private pin, stays on device). */
     fun lastKnownLocation(): Pair<Double, Double>? = DeviceLocation.lastKnown(app)
 }
@@ -67,6 +74,19 @@ class CatchLogViewModel(application: Application) : AndroidViewModel(application
 @Composable
 fun CatchLogScreen(viewModel: CatchLogViewModel = viewModel()) {
     val entries by viewModel.entries.collectAsState()
+
+    val context = LocalContext.current
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv"),
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(viewModel.exportCsv().toByteArray(Charsets.UTF_8))
+                }
+            }
+        }
+    }
 
     var species by remember { mutableStateOf("") }
     var length by remember { mutableStateOf("") }
@@ -147,6 +167,11 @@ fun CatchLogScreen(viewModel: CatchLogViewModel = viewModel()) {
             },
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Eintrag speichern") }
+        Button(
+            onClick = { exportLauncher.launch("fangbuch-export.csv") },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = entries.isNotEmpty(),
+        ) { Text("Fangbuch als CSV exportieren") }
 
         val dateFormat = remember { SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMAN) }
         entries.forEach { entry ->
