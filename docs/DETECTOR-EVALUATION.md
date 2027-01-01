@@ -1,10 +1,23 @@
 # Detector-/Tracker-Swap-in: Evaluierung
 
 > Entscheidungsgrundlage für einen späteren Austausch des Trackers bzw.
-> die Ergänzung eines Detektors. Stand: 31.12.2026. **Es wird aktuell
-> nichts davon ausgeliefert** — die App bleibt dependency-frei
-> (`TemplateKalmanTracker` + `NoOpDetector`). Vor jedem Bundling eines
-> Artefakts ist die Lizenzprüfung in `docs/LICENSE-BOM.md` zu wiederholen.
+> die Ergänzung eines Detektors. Stand: 31.12.2026.
+>
+> **Phase 1 (umgesetzt):** OpenCV 4.12.0 + NanoTrack-v2 als optionales
+> Tracker-Backend hinter `FloatTracker` (Setting „NanoTrack (OpenCV)“,
+> Standard weiter Template; Template-Fallback bei jedem Fehler).
+> 16-KB-Ausrichtung der OpenCV-`.so`-Dateien ist verifiziert, CI-Gate
+> vorhanden. Details: `tracking/OpenCvTracker.kt`,
+> `docs/LICENSE-BOM.md`, `docs/QA-DEVICE-TESTS.md` §A.
+>
+> **Phase 2 (in Vorbereitung):** Detektor-Datenpipeline —
+> [`docs/DETECTOR-DATASET.md`](DETECTOR-DATASET.md) (Playbook) und
+> [`ml/float-detector/`](../ml/float-detector/README.md) (Prep-Tooling
+> mit Session-Split, NanoDet-Plus-Config, Train-/Export-Wrapper).
+> `FloatDetector` bleibt bis zur Modell-Fertigstellung `NoOpDetector`.
+>
+> Vor jedem Bundling eines Artefakts ist die Lizenzprüfung in
+> `docs/LICENSE-BOM.md` zu wiederholen.
 
 ## 1. Ausgangslage & Anforderungen
 
