@@ -1,0 +1,40 @@
+# ML float-detector tooling tests (pure Python stdlib — dataset prep only).
+# Runs only when the training-tooling code changes. Training itself
+# (torch/GPU) never runs in CI; see docs/DETECTOR-DATASET.md.
+
+name: ML Tooling CI
+
+on:
+  push:
+    paths:
+      - "ml/**"
+      - ".github/workflows/ml-tooling-ci.yml"
+  pull_request:
+    paths:
+      - "ml/**"
+      - ".github/workflows/ml-tooling-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Dataset-prep unit tests (Python 3.12)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run dataset-prep tests
+        run: python3 -m unittest discover -s ml/float-detector -v
+
+      - name: Syntax-check training wrappers
+        run: python3 -m py_compile ml/float-detector/prepare_dataset.py ml/float-detector/train.py ml/float-detector/export_model.py

@@ -22,3 +22,10 @@ app/schemas/
 # Python (server/weather-proxy)
 __pycache__/
 *.pyc
+
+# ML float-detector: datasets, checkpoints, training runs, upstream clone
+ml/float-detector/data/
+ml/float-detector/weights/
+ml/float-detector/runs/
+ml/float-detector/upstream/
+__pycache__/
