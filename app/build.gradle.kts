@@ -13,8 +13,14 @@ android {
         applicationId = "de.posentracker.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        // Version source of truth for releases is the Git tag (see
+        // .github/workflows/release.yml): it passes -PappVersionName and
+        // -PappVersionCode derived from vMAJOR.MINOR.PATCH
+        // (code = MAJOR*10000 + MINOR*100 + PATCH). Without properties
+        // (local/dev builds) the fallbacks below apply.
+        versionCode = (project.findProperty("appVersionCode") as? String)
+            ?.toIntOrNull() ?: 1
+        versionName = (project.findProperty("appVersionName") as? String) ?: "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
