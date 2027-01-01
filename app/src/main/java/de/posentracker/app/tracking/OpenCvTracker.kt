@@ -1,7 +1,7 @@
 package de.posentracker.app.tracking
 
 import android.content.Context
-import org.opencv.OpenCVLoader
+import org.opencv.android.OpenCVLoader
 import org.opencv.core.CvType
 import org.opencv.core.Mat
 import org.opencv.core.Rect
@@ -43,7 +43,7 @@ object TrackerFactory {
     fun create(context: Context, backend: TrackerBackend): FloatTracker {
         if (backend != TrackerBackend.NANO) return TemplateKalmanTracker()
         return runCatching {
-            check(OpenCVLoader.initDebug()) { "OpenCV initDebug failed" }
+            check(OpenCVLoader.initLocal()) { "OpenCV initLocal failed" }
             val backbone = copyModelAsset(context, BACKBONE_ASSET)
             val head = copyModelAsset(context, HEAD_ASSET)
             OpenCvNanoTracker(backbone.absolutePath, head.absolutePath)
@@ -72,11 +72,12 @@ object TrackerFactory {
  */
 class OpenCvNanoTracker(backbonePath: String, headPath: String) : FloatTracker {
 
+    // OpenCV 4.12 Java bindings expose Params via accessors (no public fields).
     private val params = TrackerNano_Params().apply {
-        backbone = backbonePath
-        neckhead = headPath
-        backend = Dnn.DNN_BACKEND_OPENCV
-        target = Dnn.DNN_TARGET_CPU
+        set_backbone(backbonePath)
+        set_neckhead(headPath)
+        set_backend(Dnn.DNN_BACKEND_OPENCV)
+        set_target(Dnn.DNN_TARGET_CPU)
     }
 
     private var tracker: TrackerNano? = null
