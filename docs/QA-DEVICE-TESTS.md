@@ -55,6 +55,9 @@ echte Hardware (Mittelklasse-Gerät, Android 14+ empfohlen, plus ein
 - [ ] Flugmodus: Tracking, Alarme, Fangbuch, Video-Test voll funktionsfähig
 - [ ] Wetterkarte im Flugmodus zeigt Cache bzw. saubere Fehler-Meldung
 - [ ] Fangbuch-Eintrag mit GPS-Pin anlegen; Eintrag löschen funktioniert
+- [ ] CSV-Export („Fangbuch als CSV exportieren") erzeugt eine Datei mit
+      Kopfzeile + allen Einträgen (UTF-8; Kommas/Anführungszeichen in
+      Notizen korrekt quotiert; GPS-Pin nur, wenn gesetzt)
 - [ ] Backup-Gegenprobe: `adb backup` ist deaktiviert bzw. Datenbank liegt
       **nicht** im Cloud-Backup (Data-Extraction-Rules); Gerät-zu-Gerät-Transfer
       übernimmt die Datenbank (optional, falls zweites Gerät verfügbar)

@@ -19,7 +19,7 @@ per Smartphone-Kamera** — mit Echtzeit-Bissalarmen, lokalem Fangbuch,
 - **„Mit Video testen“:** dieselbe Tracking-Logik auf lokalen
   Gewässeraufnahmen — ohne Videokopien, vollständig offline.
 - **Offline-First:** Fangbuch + Wetter-Cache lokal (Room), kein Account,
-  keine Cloud. Spots bleiben privat.
+  keine Cloud. Fangbuch als CSV exportierbar — Spots bleiben privat.
 - **Lizenzsicher:** nur Apache-2.0-Komponenten (kein Ultralytics/AGPL);
   Wetter-API-Keys bleiben außerhalb der APK (eigener Server-Proxy).
 
