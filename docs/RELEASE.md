@@ -36,6 +36,9 @@ neu installiert werden (alle lokalen Daten gehen verloren).
   # → app/build/outputs/apk/release/app-release.apk
   ```
 
+  Lokal mit abweichender Version bauen: `-PappVersionName=1.2.3
+  -PappVersionCode=10203` an den Gradle-Aufruf anhängen (siehe §2).
+
 > ⚠️ Ohne Keystore baut Gradle eine **unsignierte** Release-APK, die sich
 > nicht installieren lässt. Debug-APKs (`assembleDebug`) sind mit dem
 > Debug-Schlüssel signiert und installierbar, eignen sich aber nicht als
@@ -43,11 +46,15 @@ neu installiert werden (alle lokalen Daten gehen verloren).
 
 ## 2. Release veröffentlichen
 
-1. `versionCode` (+1) und `versionName` (SemVer) in `app/build.gradle.kts`
-   erhöhen.
-2. Tag setzen und pushen — der Workflow `.github/workflows/release.yml`
-   baut die signierte APK und veröffentlicht sie als Asset einer
-   GitHub-Release:
+1. Änderungen nach `main` bringen (PR gemerged, CI auf `main` grün).
+2. Versionstag setzen und pushen — der Tag ist die Versions-Wahrheit:
+   `release.yml` leitet `versionName` aus dem Tag ab (`v1.2.3` → `1.2.3`)
+   und `versionCode` als `MAJOR*10000 + MINOR*100 + PATCH` (→ `10203`),
+   sodass Asset-Name, GitHub-Release und APK-Version nie
+   auseinanderlaufen. Kein manuelles Bumpen in `app/build.gradle.kts`
+   nötig (die Datei-Defaults `1.0.0`/`1` gelten nur für lokale
+   Dev-Builds ohne Properties). Der Workflow baut die signierte APK
+   und veröffentlicht sie als Asset einer GitHub-Release:
 
    ```bash
    git tag v1.1.0 && git push origin v1.1.0
