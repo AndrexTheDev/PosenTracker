@@ -16,6 +16,16 @@
 > mit Session-Split, NanoDet-Plus-Config, Train-/Export-Wrapper).
 > `FloatDetector` bleibt bis zur Modell-Fertigstellung `NoOpDetector`.
 >
+> **Phase 2b (Runtime-Plumbing umgesetzt, kein Modell gebündelt):**
+> NanoDet-Dekoder (pure Kotlin-Logik, gegen Upstream-`_forward_onnx`
+> verifiziert + unit-getestet), OpenCV-DNN-Detektor hinter
+> `FloatDetector` (keine neue Dependency — OpenCV ist für NanoTrack
+> bereits an Bord), Relock-Hook im `FrameAnalyzer` (nur nach ≥ 3
+> Lost-Frames, gedrosselt ≤ 2 Hz, Score ≥ 0,5) und Setting
+> „NanoDet (OpenCV)“ (Standard: Aus). Ohne gebündeltes
+> `float_det.onnx` fällt die Factory auf `NoOpDetector` zurück —
+> Verhalten bis zur Modelllieferung unverändert.
+>
 > Vor jedem Bundling eines Artefakts ist die Lizenzprüfung in
 > `docs/LICENSE-BOM.md` zu wiederholen.
 

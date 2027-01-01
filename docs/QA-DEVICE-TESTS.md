@@ -102,6 +102,15 @@ echte Hardware (Mittelklasse-Gerät, Android 14+ empfohlen, plus ein
       kopieren und `prepare_dataset.py` laufen lassen → 0 Validierungsfehler
       (außer ggf. erwartbaren leeren Labels zum Gegenprüfen in CVAT)
 
+## J. Detektor-Relock (Phase 2b, experimentell)
+
+- [ ] Einstellung „NanoDet (OpenCV)“ wählen + Tracking starten: App
+      verhält sich exakt wie mit „Aus“ (kein Modell gebündelt →
+      Factory-Fallback `NoOpDetector`), kein Absturz, keine
+      FPS-Einbuße (Detektor läuft nie im Hot-Path)
+- [ ] Später mit gebündeltem Modell: Pose verdecken/Verlust erzwingen →
+      Wiedererfassung nur bei starkem Treffer (Score ≥ 0,5), max. ≈2 Hz
+
 ## Ergebnis dokumentieren
 
 Pro Lauf: Gerät/Android-Version, Datum, Wetter/Wind, alle Checkboxen +

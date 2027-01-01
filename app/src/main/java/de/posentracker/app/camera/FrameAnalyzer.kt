@@ -10,6 +10,9 @@ import de.posentracker.app.tracking.GrayFrame
 import de.posentracker.app.tracking.BiteSignalProcessor
 import de.posentracker.app.tracking.SignalSample
 import de.posentracker.app.tracking.TrackResult
+import de.posentracker.app.tracking.FloatDetector
+import de.posentracker.app.tracking.NoOpDetector
+import de.posentracker.app.tracking.RelockPolicy
 import java.nio.ByteBuffer
 
 /** UI-facing tracking state (sensor space + rotation for overlay mapping). */
@@ -40,6 +43,8 @@ class FrameAnalyzer(
     @Volatile var processor: BiteSignalProcessor,
     private val onEvent: (BiteSignal) -> Unit,
     private val onTrack: (TrackUiState) -> Unit,
+    /** Optional re-lock detector (default: none — see RelockPolicy). */
+    private val detector: FloatDetector = NoOpDetector(),
 ) : ImageAnalysis.Analyzer {
 
     @Volatile
@@ -55,6 +60,8 @@ class FrameAnalyzer(
     private var frameCounter = 0L
     private var buffer: ByteArray? = null
     private var lastShakeShiftY = 0f
+    private var consecutiveLostFrames = 0
+    private var lastDetectorRunMs = 0L
 
     override fun analyze(image: ImageProxy) {
         try {
@@ -78,6 +85,12 @@ class FrameAnalyzer(
             val frame = GrayFrame(w, h, buf)
 
             val result = tracker.update(frame)
+            if (result.found) {
+                consecutiveLostFrames = 0
+            } else {
+                consecutiveLostFrames++
+                maybeRelock(frame)
+            }
             val displayY = CoordinateTransforms.toDisplayY(
                 result.x, result.y, w, h, image.imageInfo.rotationDegrees
             )
@@ -151,5 +164,26 @@ class FrameAnalyzer(
                 out[y * w + x] = dup.get()
             }
         }
+    }
+    /**
+     * Phase-2 re-lock (experimental): after several lost frames, ask the
+     * detector for a fresh hypothesis — at most every [RELOCK_INTERVAL_MS]
+     * (a DNN pass is far above the per-frame budget) — and re-init the
+     * tracker on a strong detection. Inert while the detector is NoOp
+     * (no float model bundled yet), so default behavior is unchanged.
+     */
+    private fun maybeRelock(frame: GrayFrame) {
+        if (detector is NoOpDetector) return
+        val now = SystemClock.uptimeMillis()
+        if (now - lastDetectorRunMs < RELOCK_INTERVAL_MS) return
+        lastDetectorRunMs = now
+        val best = RelockPolicy.bestDetection(consecutiveLostFrames, detector.detect(frame))
+            ?: return
+        tracker.init(frame, best.x, best.y, best.w, best.h)
+        consecutiveLostFrames = 0
+    }
+
+    private companion object {
+        const val RELOCK_INTERVAL_MS = 500L
     }
 }

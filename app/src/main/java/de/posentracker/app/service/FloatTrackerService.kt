@@ -37,6 +37,8 @@ import de.posentracker.app.tracking.BiteSignalProcessor
 import de.posentracker.app.tracking.SensitivityPreset
 import de.posentracker.app.tracking.TrackerBackend
 import de.posentracker.app.tracking.TrackerFactory
+import de.posentracker.app.tracking.DetectorBackend
+import de.posentracker.app.tracking.DetectorFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -105,10 +107,15 @@ class FloatTrackerService : Service(), LifecycleOwner {
             this,
             TrackerBackend.fromSetting(app.settingsRepository.currentSettings.trackerBackend),
         )
+        val detector = DetectorFactory.create(
+            this,
+            DetectorBackend.fromSetting(app.settingsRepository.currentSettings.detectorBackend),
+        )
         val processor = BiteSignalProcessor(SensitivityPreset.CUSTOM)
         val analyzer = FrameAnalyzer(
             tracker = tracker,
             processor = processor,
+            detector = detector,
             onEvent = { signal -> onBiteEvent(signal) },
             onTrack = { state -> CameraSession.emitTrack(state) },
         )
