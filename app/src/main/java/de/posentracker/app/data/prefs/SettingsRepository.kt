@@ -51,6 +51,8 @@ data class AppSettings(
     val nightMode: Boolean = true,
     /** Record short local clips around bite events (opt-in, no audio). */
     val eventClipsEnabled: Boolean = false,
+    /** "template" (default, dependency-free) | "nano" (OpenCV TrackerNano, experimental). */
+    val trackerBackend: String = "template",
 )
 
 private object Keys {
@@ -73,6 +75,7 @@ private object Keys {
     val API_KEY = stringPreferencesKey("api_key")
     val NIGHT_MODE = booleanPreferencesKey("night_mode")
     val EVENT_CLIPS = booleanPreferencesKey("event_clips_enabled")
+    val TRACKER_BACKEND = stringPreferencesKey("tracker_backend")
 }
 
 class SettingsRepository(context: Context) {
@@ -107,6 +110,7 @@ class SettingsRepository(context: Context) {
             apiKey = prefs[Keys.API_KEY] ?: "",
             nightMode = prefs[Keys.NIGHT_MODE] ?: true,
             eventClipsEnabled = prefs[Keys.EVENT_CLIPS] ?: false,
+            trackerBackend = prefs[Keys.TRACKER_BACKEND] ?: "template",
         )
     }
 
@@ -139,6 +143,7 @@ class SettingsRepository(context: Context) {
             prefs[Keys.API_KEY] = settings.apiKey
             prefs[Keys.NIGHT_MODE] = settings.nightMode
             prefs[Keys.EVENT_CLIPS] = settings.eventClipsEnabled
+            prefs[Keys.TRACKER_BACKEND] = settings.trackerBackend
         }
     }
 }

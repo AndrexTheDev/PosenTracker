@@ -76,6 +76,27 @@ fun SettingsScreen(viewModel: SettingsViewModel = viewModel()) {
             )
         }
 
+        Text("Tracker", style = MaterialTheme.typography.titleMedium)
+        Row {
+            Button(
+                onClick = { viewModel.update { it.copy(trackerBackend = "template") } },
+                enabled = settings.trackerBackend != "template",
+                modifier = Modifier.weight(1f).padding(2.dp),
+            ) { Text("Template") }
+            Button(
+                onClick = { viewModel.update { it.copy(trackerBackend = "nano") } },
+                enabled = settings.trackerBackend != "nano",
+                modifier = Modifier.weight(1f).padding(2.dp),
+            ) { Text("NanoTrack (OpenCV)") }
+        }
+        Text(
+            "Template (Standard): dependency-frei, schnell. NanoTrack: lernbasiertes " +
+                "OpenCV-Tracking (experimentell), kann bei Signalverlust robuster sein, " +
+                "kostet aber CPU. Wirkt ab dem nächsten Tracking-Start; bei Fehlern " +
+                "automatischer Fallback aufs Template.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+
         Text("Alarme", style = MaterialTheme.typography.titleMedium)
         SettingSwitch("Ton (SoundPool)", settings.soundEnabled) { enabled ->
             viewModel.update { it.copy(soundEnabled = enabled) }
