@@ -1,7 +1,8 @@
 # Release workflow — direct APK distribution (NO Play Store).
 # Triggered by version tags (vX.Y.Z) or manually (workflow_dispatch):
-# builds the release APK (signed iff ANDROID_KEYSTORE_* secrets exist)
-# and, for tags, publishes it as an asset on a GitHub Release.
+# builds the release APK (signed iff ANDROID_KEYSTORE_* secrets exist),
+# verifies the signature of signed builds, emits SHA256SUMS.txt, and,
+# for tags, publishes APK + checksums as GitHub Release assets.
 # See docs/RELEASE.md.
 
 name: Release APK
@@ -102,11 +103,49 @@ jobs:
           # shellcheck disable=SC2086 -- VERSION_ARGS is built word-wise on purpose
           ./gradlew --no-daemon assembleRelease $VERSION_ARGS --stacktrace
 
+      - name: Verify APK signature (signed builds only)
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          if [ -z "$KS_B64" ]; then
+            echo "Unsigned build (no keystore secret) — skipping signature verification."
+            exit 0
+          fi
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          [ -x "$APKSIGNER" ] || APKSIGNER="$(command -v apksigner || true)"
+          if [ -z "$APKSIGNER" ] || [ ! -x "$APKSIGNER" ]; then
+            echo "::error::apksigner not found — cannot verify signed release APK."
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+
+      - name: Generate SHA-256 checksums
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            NAME="PosenTracker-${GITHUB_REF_NAME#v}.apk"
+          else
+            NAME="app-release.apk"
+          fi
+          HASH="$(sha256sum "$APK" | awk '{print $1}')"
+          printf '%s  %s\n' "$HASH" "$NAME" > SHA256SUMS.txt
+          echo "Published asset checksum:"
+          cat SHA256SUMS.txt
+          {
+            echo "### SHA-256"
+            echo '```'
+            cat SHA256SUMS.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: posentracker-release-apk
-          path: app/build/outputs/apk/release/*.apk
+          path: |
+            app/build/outputs/apk/release/*.apk
+            SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
 
@@ -118,7 +157,7 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           ASSET="PosenTracker-${VERSION}.apk"
           cp app/build/outputs/apk/release/app-release.apk "$ASSET"
-          gh release create "$GITHUB_REF_NAME" "$ASSET" \
+          gh release create "$GITHUB_REF_NAME" "$ASSET" SHA256SUMS.txt \
             --title "PosenTracker ${VERSION}" \
             --generate-notes \
-            || gh release upload "$GITHUB_REF_NAME" "$ASSET" --clobber
+            || gh release upload "$GITHUB_REF_NAME" "$ASSET" SHA256SUMS.txt --clobber

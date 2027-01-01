@@ -65,6 +65,19 @@ neu installiert werden (alle lokalen Daten gehen verloren).
 3. APK aus der Release herunterladen und an Empfänger weitergeben
    (z. B. USB, Messenger, eigener Server). Kein Store-Listing nötig.
 
+   Die Release enthält außerdem `SHA256SUMS.txt` mit dem SHA-256 der
+   APK (Dateiname = Release-Asset). Integrität nach dem Download prüfen:
+
+   ```bash
+   sha256sum -c SHA256SUMS.txt   # APK + SHA256SUMS.txt im selben Ordner
+   # Erwartete Ausgabe: PosenTracker-<Version>.apk: OK
+   ```
+
+   Wie der Build ist auch die Datei signatur-geprüft: `release.yml`
+   verifiziert signierte APKs mit `apksigner verify` vor der
+   Veröffentlichung (ohne Keystore-Secret wird der Schritt übersprungen
+   und die APK bleibt unsigniert — dann greift nur die Prüfsumme).
+
 ## 3. Installieren & aktualisieren (Nutzer)
 
 1. APK-Datei öffnen (einmalig „Unbekannte Quellen" für die Datei-App erlauben)
