@@ -73,15 +73,20 @@ class ProxyTestCase(unittest.TestCase):
 
         os.environ["WEATHERAPI_KEY"] = "test-key"
 
-    def get(self, path):
+    def request(self, method, path):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
         try:
-            conn.request("GET", path)
+            conn.request(method, path)
             resp = conn.getresponse()
             body = resp.read()
-            return resp.status, resp.getheader("X-Cache"), resp.getheader("Retry-After"), body
+            headers = {k.lower(): v for k, v in resp.getheaders()}
+            return resp.status, headers, body
         finally:
             conn.close()
+
+    def get(self, path):
+        status, headers, body = self.request("GET", path)
+        return status, headers.get("x-cache"), headers.get("retry-after"), body
 
     def test_healthz(self):
         status, _, _, body = self.get("/healthz")
@@ -117,6 +122,77 @@ class ProxyTestCase(unittest.TestCase):
     def test_unknown_path_404(self):
         self.assertEqual(self.get("/nope")[0], 404)
 
+    def test_write_methods_return_405(self):
+        for method in ("POST", "PUT", "DELETE", "PATCH"):
+            status, _, _ = self.request(method, "/weather?lat=52.5&lon=13.4")
+            self.assertEqual(status, 405, method)
+        self.assertEqual(FakeUpstreamHandler.requests, 0)
+
+    def test_missing_provider_key_returns_503(self):
+        import os
+
+        saved = os.environ.pop("WEATHERAPI_KEY", None)
+        try:
+            status, _, _, _ = self.get("/weather?lat=52.5&lon=13.4&provider=weatherapi")
+            self.assertEqual(status, 503)
+        finally:
+            if saved is not None:
+                os.environ["WEATHERAPI_KEY"] = saved
+
+    def test_rate_limit_over_http_returns_429(self):
+        proxy_module.RATE_LIMITER = proxy_module.RateLimiter(2)
+        self.assertEqual(self.get("/weather?lat=10.0&lon=10.0")[0], 200)
+        self.assertEqual(self.get("/weather?lat=11.0&lon=11.0")[0], 200)
+        status, _, retry_after, _ = self.get("/weather?lat=12.0&lon=12.0")
+        self.assertEqual(status, 429)
+        self.assertEqual(retry_after, "60")
+
+    def test_upstream_connection_failure_returns_502(self):
+        import socket
+
+        sock = socket.socket()
+        sock.bind(("127.0.0.1", 0))
+        closed_port = sock.getsockname()[1]
+        sock.close()
+        orig = proxy_module.PROVIDERS["weatherapi"]["url"]
+        proxy_module.PROVIDERS["weatherapi"]["url"] = (
+            f"http://127.0.0.1:{closed_port}/forecast?key={{key}}&q={{lat}},{{lon}}"
+        )
+        try:
+            status, _, retry_after, _ = self.get("/weather?lat=3.0&lon=4.0&provider=weatherapi")
+            self.assertEqual(status, 502)
+            self.assertEqual(retry_after, "30")
+        finally:
+            proxy_module.PROVIDERS["weatherapi"]["url"] = orig
+
+    def test_upstream_500_passed_through_and_not_cached(self):
+        FakeUpstreamHandler.next_status = 500
+        status, cache_header, _, body = self.get("/weather?lat=7.0&lon=8.0&provider=weatherapi")
+        self.assertEqual(status, 500)
+        self.assertEqual(cache_header, "MISS")
+        self.assertEqual(body, b'{"error":"upstream"}')
+        # Error responses must not be cached: the retry hits upstream again.
+        self.assertEqual(self.get("/weather?lat=7.0&lon=8.0&provider=weatherapi")[0], 500)
+        self.assertEqual(FakeUpstreamHandler.requests, 2)
+
+    def test_cache_rounding_over_http(self):
+        s1, h1, _, _ = self.get("/weather?lat=52.5204&lon=13.40496&provider=weatherapi")
+        s2, h2, _, _ = self.get("/weather?lat=52.5201&lon=13.40504&provider=weatherapi")
+        self.assertEqual((s1, s2), (200, 200))
+        self.assertEqual((h1, h2), ("MISS", "HIT"))  # same 3-decimal bucket
+        self.assertEqual(FakeUpstreamHandler.requests, 1)
+
+    def test_coordinate_boundaries(self):
+        self.assertEqual(self.get("/weather?lat=90&lon=180")[0], 200)
+        self.assertEqual(self.get("/weather?lat=-90&lon=-180")[0], 200)
+        self.assertEqual(self.get("/weather?lat=90.0001&lon=0")[0], 400)
+        self.assertEqual(self.get("/weather?lat=0&lon=-180.0001")[0], 400)
+
+    def test_duplicate_params_use_first_value(self):
+        status, _, _, _ = self.get("/weather?lat=52.5&lat=1.0&lon=13.4")
+        self.assertEqual(status, 200)
+        self.assertEqual(FakeUpstreamHandler.requests, 1)
+
 
 class RateLimiterTest(unittest.TestCase):
     def test_allows_up_to_limit_then_blocks(self):
@@ -129,6 +205,18 @@ class RateLimiterTest(unittest.TestCase):
         self.assertTrue(limiter.allow("5.6.7.8", now=100.0))
         # Window slides: after 61s the earliest hits expire.
         self.assertTrue(limiter.allow("1.2.3.4", now=161.0))
+
+
+class CacheTest(unittest.TestCase):
+    def test_ttl_expiry(self):
+        import time
+
+        cache = proxy_module._Cache(ttl_s=0.05)
+        key = ("weatherapi", "1.000", "2.000")
+        cache.put(key, b"{}", "application/json")
+        self.assertIsNotNone(cache.get(key))
+        time.sleep(0.07)
+        self.assertIsNone(cache.get(key))
 
 
 class HelpersTest(unittest.TestCase):

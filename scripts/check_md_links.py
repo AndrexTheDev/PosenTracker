@@ -14,6 +14,7 @@ from pathlib import Path
 LINK_RE = re.compile(r"\]\(([^)]+)\)")
 SKIP_PREFIXES = ("http://", "https://", "mailto:", "#")
 DEFAULT_FILES = ["README.md", "docs/*.md", "ml/float-detector/README.md",
+                 "ml/float-detector/MODEL_INTAKE.md",
                  "server/weather-proxy/README.md"]
 
 
