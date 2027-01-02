@@ -108,6 +108,10 @@ printed guidance). Verify exported model size (INT8 target ≤ ~2 MB)
 and run the evaluation gates in `docs/DETECTOR-DATASET.md` §8 before
 anything is bundled into the app.
 
+Before anything is bundled into the app, follow the intake
+checklist in [`MODEL_INTAKE.md`](MODEL_INTAKE.md) (file checks, hash,
+BOM entry, QA §J).
+
 ## Versioning
 
 - Dataset versions are directories: `data/float_v1`, `float_v2`, …

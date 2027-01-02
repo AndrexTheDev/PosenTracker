@@ -116,6 +116,8 @@ python3 ml/float-detector/prepare_dataset.py \
    §8 müssen erfüllt sein, bevor gebündelt wird. `--self-test` prüft den
    Dekoder ohne Dependencies (läuft auch in der CI).
 4. SHA-256 des exportierten Modells festhalten; erst danach BOM-Eintrag.
+   Der eigentliche Einbau folgt der Checkliste
+   [`ml/float-detector/MODEL_INTAKE.md`](../ml/float-detector/MODEL_INTAKE.md).
 
 ## 8. Evaluations-Gates (vor jeder App-Integration!)
 
