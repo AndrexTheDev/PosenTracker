@@ -37,4 +37,4 @@ jobs:
         run: python3 -m unittest discover -s ml/float-detector -v
 
       - name: Syntax-check training wrappers
-        run: python3 -m py_compile ml/float-detector/prepare_dataset.py ml/float-detector/train.py ml/float-detector/export_model.py
+        run: python3 -m py_compile ml/float-detector/prepare_dataset.py ml/float-detector/train.py ml/float-detector/export_model.py ml/float-detector/verify_export.py

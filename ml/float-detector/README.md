@@ -89,7 +89,18 @@ python3 ml/float-detector/export_model.py \
     --to-tflite
 ```
 
-ONNX via upstream `tools/export_onnx.py`. TFLite conversion needs
+ONNX via upstream `tools/export_onnx.py`. Then **verify the exported model** against the prepared dataset
+(reference decoder = pure-Python mirror of the app's Kotlin
+`NanoDetDecode`; reports Precision/Recall@IoU 0.5):
+
+```bash
+pip install onnxruntime numpy opencv-python   # training machine only
+python3 ml/float-detector/verify_export.py \
+    --model ml/float-detector/runs/export/nanodet_plus_float.onnx \
+    --dataset ml/float-detector/data/float_v1 \
+    --split val --out ml/float-detector/runs/export/verify_val.json
+python3 ml/float-detector/verify_export.py --self-test   # stdlib-only decoder cross-check
+``` TFLite conversion needs
 `pip install onnx2tf tensorflow` additionally; INT8 quantization uses
 the calibration list generated under `runs/export/calibration_images.txt`
 (standard `tf.lite.RepresentativeDataset` recipe — keep the script's
