@@ -1,0 +1,38 @@
+# Docs CI: relative Markdown links must resolve (stdlib checker).
+# Runs only when Markdown or the checker itself changes.
+
+name: Docs CI
+
+on:
+  push:
+    paths:
+      - "**/*.md"
+      - "scripts/check_md_links.py"
+      - ".github/workflows/docs-ci.yml"
+  pull_request:
+    paths:
+      - "**/*.md"
+      - "scripts/check_md_links.py"
+      - ".github/workflows/docs-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    name: Markdown link check (Python 3.12)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check relative links
+        run: python3 scripts/check_md_links.py
