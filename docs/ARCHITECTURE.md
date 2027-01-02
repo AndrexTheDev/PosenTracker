@@ -157,7 +157,7 @@ Lint (debug+release), Debug-/Release-APK (R8), APK-Manifest-Check
 (`foregroundServiceType="camera"` + Kern-Permissions), 16-KB-ELF-Gate
 (`scripts/check_elf_alignment.py`: alle nativen Libs auf 16-KB-Seiten
 ausgerichtet) und ein instrumentierter Emulator-Smoke-Test (API 35).
-Eigene Workflows: `weather-proxy-ci.yml` (8 Python-Tests bei
+Eigene Workflows: `weather-proxy-ci.yml` (17 Python-Tests bei
 `server/**`-Änderungen), `ml-tooling-ci.yml` (Dataset-Prep-Tests bei
 `ml/**`-Änderungen) und `release.yml` (signierte APK per Versionstag
 `v*` als GitHub-Release inkl. `SHA256SUMS.txt` und `apksigner`-Prüfung
