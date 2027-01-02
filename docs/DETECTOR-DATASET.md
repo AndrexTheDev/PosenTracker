@@ -110,13 +110,19 @@ python3 ml/float-detector/prepare_dataset.py \
 1. ONNX über Upstream `tools/export_onnx.py` (Wrapper: `export_model.py`).
 2. Nach TFLite: `onnx2tf` → INT8-Quantisierung mit Kalibrierungsliste
    (≤ 200 Val-Bilder aus dem Prep-Schritt). Ergebnis: `.tflite` ≤ ~2 MB.
-3. SHA-256 des exportierten Modells festhalten; erst danach BOM-Eintrag.
+3. **Verifikation:** `verify_export.py` (Referenz-Dekoder = Spiegel des
+   App-Kotlin-`NanoDetDecode`) auf das ONNX-Modell gegen val/test-Split
+   laufen lassen → Precision/Recall@IoU 0.5 + FP-Zählung; die Gates in
+   §8 müssen erfüllt sein, bevor gebündelt wird. `--self-test` prüft den
+   Dekoder ohne Dependencies (läuft auch in der CI).
+4. SHA-256 des exportierten Modells festhalten; erst danach BOM-Eintrag.
 
 ## 8. Evaluations-Gates (vor jeder App-Integration!)
 
 Alle Gates auf **Held-out-Sessions** (test-Split + frische Feldclips):
 
 - [ ] Precision/Recall@IoU 0.5 auf dem Test-Split dokumentiert
+      (wird von `ml/float-detector/verify_export.py` berechnet)
       (Zielkorridor vor v1-Freeze festlegen, z. B. P ≥ 0,9 bei R ≥ 0,8
       für sichtbare Posen ab 10 m)
 - [ ] Falsch-Positive auf Hard-Negative-Sessions (Wellen/Sonne/Vögel)
