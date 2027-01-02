@@ -134,7 +134,8 @@ Alle Gates auf **Held-out-Sessions** (test-Split + frische Feldclips):
 - [ ] 16-KB-Check der finalen APK grün (CI-Gate existiert)
 - [ ] `LICENSE-BOM.md` um Modell (Hash, Herkunft, Trainingsdaten-
       Provenienz „eigene Aufnahmen“) ergänzt; `FloatDetector`-
-      Implementierung hinter Setting (Standard weiter `NoOpDetector`)
+      Implementierung hinter Setting (Plumbing seit Phase 2b vorhanden;
+      Standard bleibt `none` bzw. NoOp-Fallback)
 
 ## 9. Versionierung
 
